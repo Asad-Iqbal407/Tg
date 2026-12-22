@@ -15,6 +15,7 @@ export const bubbleGame: GameDefinition = {
   orientation: 'portrait',
   // Presses anywhere on the stage aim, so a finger over the letterbox still works.
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#22d3ee',
   gradient: ['#1e3a8a', '#0b1530'],
   controls: [

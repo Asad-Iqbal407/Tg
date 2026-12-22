@@ -1825,7 +1825,7 @@ body.is-playing .toast {
 body.is-playing .toast:not(:last-child) {
   display: none;
 }
-body.is-playing:has(.toast) .play__title {
+body.is-playing:has(.toast) .play__heading {
   visibility: hidden;
 }
 body.is-playing .toast__icon {
@@ -1894,10 +1894,60 @@ body.is-playing .toast__text span {
   border-bottom: 1px solid var(--border);
   flex: none;
 }
-.play__title {
+.play__heading {
   flex: 1;
+  min-width: 0;
+}
+/* The score to beat, lined up with the title's text (past its 10 px dot and gap). */
+.play__target {
+  margin: 0 0 0 20px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play__target.is-beaten {
+  color: var(--gold);
+  animation: target-beaten 0.5s ease-out;
+}
+@keyframes target-beaten {
+  50% {
+    transform: scale(1.12);
+  }
+}
+/* "3, 2, 1" before a paused run moves again. */
+.resume-count {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  place-items: center;
+  background: rgba(5, 6, 15, 0.35);
+  color: #fff;
+  font-size: clamp(96px, 26vmin, 190px);
+  font-weight: 900;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.resume-count.is-visible {
+  display: grid;
+}
+.resume-count.is-popping {
+  animation: resume-pop 0.55s ease-out;
+}
+@keyframes resume-pop {
+  from {
+    font-size: clamp(140px, 38vmin, 270px);
+  }
+}
+.play__title {
   font-size: 1.05rem;
   font-weight: 800;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2305,7 +2355,7 @@ body.is-playing .toast__text span {
     width: 38px;
     height: 38px;
   }
-  .play__title {
+  .play__heading {
     display: none;
   }
   .play__fps {
@@ -2669,5 +2719,111 @@ body.is-playing .toast__text span {
   }
   .modal--results .modal__actions .btn--primary {
     flex-grow: 1.4;
+  }
+}
+
+/* Choosing one game out of the whole arcade (Hall of Fame, Achievements, Shop). */
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin-bottom: 18px;
+}
+.picker__label {
+  flex: none;
+  color: var(--muted);
+  font-weight: 700;
+}
+.picker__box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.picker__select {
+  width: 100%;
+  padding-right: 40px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+.picker__select option,
+.picker__select optgroup {
+  background: #151737;
+  color: #fff;
+}
+.picker__arrow {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.achievement__progress .xpbar {
+  flex: 1;
+}
+.achievement__progress .muted {
+  flex: none;
+  white-space: nowrap;
+}
+.game-card__body {
+  cursor: pointer;
+}
+
+/* Phones: two games to a row. One to a row made the arcade 15,000 px tall, so most games were never seen. */
+@media (max-width: 560px) {
+  .game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .game-card__art {
+    aspect-ratio: 4 / 3;
+  }
+  .game-card__canvas {
+    object-fit: cover;
+  }
+  .game-card__art .pill,
+  .game-card__play,
+  .game-card__tagline,
+  .game-card__meta .btn {
+    display: none;
+  }
+  .game-card__body {
+    gap: 2px;
+    padding: 10px 12px 12px;
+  }
+  .game-card__title {
+    overflow: hidden;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .game-card__meta {
+    margin-top: 2px;
+  }
+  .game-card__fav {
+    top: 2px;
+    right: 2px;
+    background: none;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+  }
+  /* The games played last sit in one row that scrolls sideways. */
+  .game-grid--recent {
+    grid-template-columns: none;
+    grid-auto-columns: 42%;
+    grid-auto-flow: column;
+    margin-inline: -16px;
+    padding: 0 16px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .game-grid--recent::-webkit-scrollbar {
+    display: none;
   }
 }

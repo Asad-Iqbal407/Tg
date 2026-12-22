@@ -14,6 +14,7 @@ export const knifeGame: GameDefinition = {
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#e2e8f0',
   gradient: ['#b45309', '#0f172a'],
   controls: [

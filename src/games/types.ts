@@ -196,6 +196,11 @@ export interface GameDefinition {
    * for games that work well either way.
    */
   orientation?: 'landscape' | 'portrait' | 'any';
+  /**
+   * Nothing can hurt the player while they do nothing, so coming back from a pause needs no countdown. Games
+   * without it count down first, or the player would return to a run that is already moving.
+   */
+  unhurried?: boolean;
   /** Where pointer presses count: only on the canvas (default) or anywhere on the play stage. */
   pointerArea?: 'canvas' | 'stage';
   /** In-game score points converted into one arcade coin. */

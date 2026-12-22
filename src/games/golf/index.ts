@@ -14,6 +14,7 @@ export const golfGame: GameDefinition = {
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#4ade80',
   gradient: ['#22c55e', '#14532d'],
   controls: [

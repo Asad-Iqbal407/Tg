@@ -1,35 +1,28 @@
 import type { LeaderboardEntry } from '../../../shared/api';
-import { GAMES, getGame } from '../../games/registry';
+import { getGame } from '../../games/registry';
 import type { GameId } from '../../games/types';
 import { loadGlobalBoard } from '../../meta/cloud/leaderboard';
 import type { App, Screen } from '../app';
 import { fmt, h, timeAgo } from '../dom';
 import { icon } from '../icons';
+import { gamePicker, lastPlayedGame } from '../picker';
 
 export function leaderboardScreen(app: App, params: string[]): Screen {
-  let current: GameId = (getGame(params[0] ?? '')?.id ?? GAMES[0]?.id ?? 'runner') as GameId;
+  let current: GameId = getGame(params[0] ?? '')?.id ?? lastPlayedGame(app);
   let renderSeq = 0;
   const el = h('section', { class: 'screen' });
   const render = () => {
     const seq = ++renderSeq;
     const p = app.arcade.profile;
     const def = getGame(current);
-    const tabs = h('div', { class: 'tabs tabs--scroll', attrs: { role: 'tablist' } });
-    for (const g of GAMES) {
-      tabs.appendChild(
-        h('button', {
-          class: `tab ${current === g.id ? 'is-active' : ''}`,
-          text: g.title,
-          attrs: { type: 'button', role: 'tab', 'aria-selected': current === g.id ? 'true' : 'false' },
-          on: {
-            click: () => {
-              current = g.id;
-              render();
-            },
-          },
-        }),
-      );
-    }
+    const picker = gamePicker(app, {
+      label: 'Game',
+      value: current,
+      onChange: (id) => {
+        current = id;
+        render();
+      },
+    });
     const board = p.leaderboard[current];
     const body = h('tbody');
     board.forEach((e, i) => {
@@ -98,7 +91,7 @@ export function leaderboardScreen(app: App, params: string[]): Screen {
           text: 'Your ten best runs per game on this device. Change your name on the Profile page.',
         }),
       ),
-      tabs,
+      picker,
       panel,
       ...(remote ? [remote] : []),
     );

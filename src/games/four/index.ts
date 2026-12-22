@@ -14,6 +14,7 @@ export const fourGame: GameDefinition = {
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#ef4444',
   gradient: ['#2563eb', '#0b1530'],
   controls: [

@@ -18,9 +18,15 @@ import {
   promptOwnsTurns,
 } from './orientation';
 import { showResults } from './results';
+import { targetLine } from './target';
 
 /** Runs shorter than this with zero score are discarded instead of recorded. */
 const TRIVIAL_RUN_SECONDS = 3;
+/** Counts before a resumed run moves again, and how long each one shows. */
+const RESUME_COUNTS = 3;
+const RESUME_COUNT_MS = 550;
+/** Steps between looks at the score for the line under the title (five a second). */
+const TARGET_EVERY = 12;
 /** Suggest rotating the device when that would make the game at least this much bigger (area). */
 const ROTATE_GAIN = 1.5;
 /** Offer "Restart to fit" in the pause menu when a fresh run would be this much bigger (area). */
@@ -101,8 +107,16 @@ export class PlayScreen {
   readonly el: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly fpsEl: HTMLElement;
-  /** The header title; its box is the lane toasts use while playing (between the header buttons). */
+  /** The header's title block; its box is the lane toasts use while playing (between the header buttons). */
   private readonly titleEl: HTMLElement;
+  /** The score to beat, under the title. */
+  private readonly targetEl: HTMLElement;
+  private target = 0;
+  private targetBeaten = false;
+  private targetSteps = 0;
+  /** The "3, 2, 1" over a run that is about to move again. */
+  private readonly countEl: HTMLElement;
+  private countTimer = 0;
   private readonly muteBtn: HTMLButtonElement;
   private readonly fullscreenBtn: HTMLButtonElement | null;
   private readonly rotateHint: HTMLButtonElement;
@@ -153,7 +167,14 @@ export class PlayScreen {
       ? this.headerButton('Toggle fullscreen', 'expand', () => this.toggleFullscreen())
       : null;
     this.fullscreenBtn?.setAttribute('aria-pressed', 'false');
-    this.titleEl = h('h1', { class: 'play__title', text: def.title });
+    this.targetEl = h('p', { class: 'play__target' });
+    this.titleEl = h(
+      'div',
+      { class: 'play__heading' },
+      h('h1', { class: 'play__title', text: def.title }),
+      this.targetEl,
+    );
+    this.countEl = h('div', { class: 'resume-count', attrs: { 'aria-hidden': 'true' } });
     const header = h(
       'div',
       { class: 'play__header' },
@@ -191,7 +212,14 @@ export class PlayScreen {
       h('span', { class: 'rotate-hint__text', text: 'Fit to this screen' }),
     );
     this.rotateGate = this.buildRotateGate();
-    this.stage = h('div', { class: 'play__stage' }, this.rotateHint, this.fitHint, this.rotateGate);
+    this.stage = h(
+      'div',
+      { class: 'play__stage' },
+      this.rotateHint,
+      this.fitHint,
+      this.rotateGate,
+      this.countEl,
+    );
     this.el = h(
       'section',
       {
@@ -233,7 +261,13 @@ export class PlayScreen {
     this.ticket = this.app.arcade.startRun(this.def.id, boosts, challenge);
     this.app.audio.stopEngines();
     this.stepped = false;
+    this.stopCountdown();
+    this.target = challenge
+      ? this.app.arcade.challengeStatus(this.def.id).best
+      : this.app.arcade.profile.games[this.def.id].best;
+    this.targetBeaten = false;
     this.build();
+    this.showTarget();
     if (this.ticket.boosts.length > 0) {
       this.app.toaster.show({
         title: 'Boosts active',
@@ -300,7 +334,24 @@ export class PlayScreen {
       return;
     }
     this.input.postUpdate();
+    if (++this.targetSteps >= TARGET_EVERY) this.showTarget();
     if (game.isOver()) this.finish();
+  }
+
+  /** Keeps the line under the title up to date, and marks the moment the run passes the score it was chasing. */
+  private showTarget(): void {
+    this.targetSteps = 0;
+    if (!this.game) return;
+    const line = targetLine(this.game.getResult().score, this.target, this.challengeMode);
+    if (this.targetEl.textContent !== line.text) this.targetEl.textContent = line.text;
+    this.targetEl.classList.toggle('is-beaten', line.beaten);
+    if (!line.beaten || this.targetBeaten) return;
+    this.targetBeaten = true;
+    this.app.sfx('reward');
+    this.app.haptic(30);
+    // On a phone held sideways the header is a rail of buttons with no room for the line, so a toast says it.
+    if (this.targetEl.offsetParent === null)
+      this.app.toaster.show({ title: line.text, icon: 'trophy', tone: 'gold', ms: 1800 });
   }
 
   private draw(frameDt: number): void {
@@ -507,18 +558,49 @@ export class PlayScreen {
     const blocked = this.rotateBlocked();
     this.rotateGate.classList.toggle('is-visible', blocked);
     if (blocked) this.holdForRotate();
-    else if (!this.paused) this.startLoop();
+    else if (!this.paused && !this.countTimer) this.startLoop();
     this.updateRotateHint();
   }
 
   /** Stop the simulation behind the rotate prompt: no input, no music, no engines. */
   private holdForRotate(): void {
+    this.stopCountdown();
     this.loop.stop();
     this.input.setEnabled(false);
     this.releaseTouches();
     this.app.audio.setMusicPaused(true);
     this.app.audio.setPaused(true);
     this.redraw();
+  }
+
+  /**
+   * "3, 2, 1" over the frozen frame, then the run moves. Without it a run paused mid-jump starts again before the
+   * player's hands are back on the controls.
+   */
+  private countdown(n = RESUME_COUNTS): void {
+    this.countEl.textContent = String(n);
+    this.countEl.classList.add('is-visible');
+    // Restart the pop animation for each number.
+    this.countEl.classList.remove('is-popping');
+    void this.countEl.offsetWidth;
+    this.countEl.classList.add('is-popping');
+    this.app.sfx('click');
+    this.countTimer = window.setTimeout(() => {
+      this.countTimer = 0;
+      if (this.destroyed || this.paused) return;
+      if (n > 1) {
+        this.countdown(n - 1);
+        return;
+      }
+      this.stopCountdown();
+      this.refreshPlay();
+    }, RESUME_COUNT_MS);
+  }
+
+  private stopCountdown(): void {
+    if (this.countTimer) window.clearTimeout(this.countTimer);
+    this.countTimer = 0;
+    this.countEl.classList.remove('is-visible', 'is-popping');
   }
 
   private startLoop(): void {
@@ -587,9 +669,14 @@ export class PlayScreen {
     // The run is over: silence engine drones before the results (and their sounds) appear.
     this.app.audio.stopEngines();
     this.app.audio.setPaused(false);
+    // Losing in the first seconds is still a run the player was in: say so and offer another go. Only ending a run
+    // by hand leaves the game.
+    const lost = this.game?.isOver() ?? false;
+    const seconds = this.game?.getResult().durationSec ?? 0;
     const summary = this.settle();
     if (!summary) {
-      this.app.navigate('');
+      if (lost) this.showTooQuick(seconds);
+      else this.app.navigate('');
       return;
     }
     this.resultsOpen = true;
@@ -612,11 +699,60 @@ export class PlayScreen {
     this.startMenuPad();
   }
 
+  /** A run lost at once, with nothing scored: nothing is recorded, so there are no results, just another go. */
+  private showTooQuick(seconds: number): void {
+    this.resultsOpen = true;
+    this.updateRotateHint();
+    const leave = (): void => {
+      this.resultsOpen = false;
+      this.app.navigate('');
+    };
+    const modal = new Modal(this.app.overlayHost, {
+      title: 'That was quick!',
+      className: 'modal--small modal--pause',
+      onDismiss: leave,
+    });
+    modal.el.style.setProperty('--accent', this.def.accent);
+    const button = (label: string, cls: string, iconName: IconName, fn: () => void) =>
+      h(
+        'button',
+        {
+          class: `btn ${cls}`,
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              modal.close();
+              fn();
+            },
+          },
+        },
+        icon(iconName),
+        label,
+      );
+    modal.body.append(
+      h('p', {
+        text: `Over in ${Math.max(1, Math.round(seconds))} s with nothing scored, so this run doesn't count.`,
+      }),
+      h('p', { class: 'muted small', text: this.sawTouch ? this.def.touchHint : this.def.tagline }),
+      h(
+        'div',
+        { class: 'pause__actions' },
+        button('Try again', 'btn--primary', 'restart', () => {
+          this.resultsOpen = false;
+          this.newRun([]);
+        }),
+        button('Arcade', 'btn--ghost', 'home', leave),
+      ),
+    );
+    this.startMenuPad();
+  }
+
   // ------------------------------------------------------------------ pause
 
   pause(): void {
     if (this.paused || this.resultsOpen || !this.game || this.destroyed) return;
     this.paused = true;
+    this.stopCountdown();
     this.loop.stop();
     this.input.setEnabled(false);
     this.releaseTouches();
@@ -684,6 +820,8 @@ export class PlayScreen {
     this.closePauseModal();
     this.stopMenuPad();
     this.paused = false;
+    // Behind the rotate prompt there is nothing to count down to.
+    if (this.stepped && !this.def.unhurried && !this.rotateBlocked()) this.countdown();
     this.refreshPlay();
     this.viewport.canvas.focus({ preventScroll: true });
   }
@@ -956,6 +1094,7 @@ export class PlayScreen {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.stopCountdown();
     this.loop.stop();
     this.stopMenuPad();
     this.closePauseModal();

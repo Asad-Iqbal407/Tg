@@ -16,6 +16,7 @@ const ICONS = {
   },
   play: { fill: true, d: ['M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z'] },
   pause: { fill: true, d: ['M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z'] },
+  chevron: { fill: false, d: ['M6 9.5 12 15.5 18 9.5'] },
   home: { fill: false, d: ['M3 11.5 12 4l9 7.5', 'M5.5 9.8V20h13V9.8', 'M10 20v-5.5h4V20'] },
   target: {
     fill: false,

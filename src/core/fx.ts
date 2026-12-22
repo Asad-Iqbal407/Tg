@@ -179,6 +179,26 @@ interface FloatText {
 }
 
 /** Rising, fading score popups. */
+/** The left and right edges of the canvas in the current drawing coordinates, or null when they cannot be told. */
+function visibleX(ctx: CanvasRenderingContext2D): [number, number] | null {
+  const w = (ctx.canvas as HTMLCanvasElement | undefined)?.width ?? 0;
+  const t =
+    typeof ctx.getTransform === 'function' ? (ctx.getTransform() as DOMMatrix | undefined) : undefined;
+  if (!t || !(t.a > 0) || !(w > 0)) return null;
+  return [-t.e / t.a, (w - t.e) / t.a];
+}
+
+/**
+ * Slides a centred label sideways so that all of it shows. A label whose own spot is off screen stays there: it
+ * belongs to something the player cannot see.
+ */
+export function keepInside(x: number, view: readonly [number, number] | null, half: () => number): number {
+  if (!view || x < view[0] || x > view[1]) return x;
+  const r = half();
+  if (view[1] - view[0] <= r * 2) return (view[0] + view[1]) / 2;
+  return Math.max(view[0] + r, Math.min(view[1] - r, x));
+}
+
 export class FloatingTexts {
   private items: FloatText[] = [];
 
@@ -199,6 +219,7 @@ export class FloatingTexts {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const view = visibleX(ctx);
     for (const f of this.items) {
       const t = f.life / f.maxLife;
       ctx.globalAlpha = Math.min(1, t * 2);
@@ -206,9 +227,10 @@ export class FloatingTexts {
       ctx.font = `800 ${Math.round(f.size * scale)}px ${FONT}`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-      ctx.strokeText(f.text, f.x - offsetX, f.y - offsetY);
+      const x = keepInside(f.x - offsetX, view, () => ctx.measureText(f.text).width / 2 + ctx.lineWidth);
+      ctx.strokeText(f.text, x, f.y - offsetY);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x - offsetX, f.y - offsetY);
+      ctx.fillText(f.text, x, f.y - offsetY);
     }
     ctx.restore();
   }

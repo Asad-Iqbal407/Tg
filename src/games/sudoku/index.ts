@@ -13,6 +13,7 @@ export const sudokuGame: GameDefinition = {
   height: 880,
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
+  unhurried: true,
   accent: '#93c5fd',
   gradient: ['#3b82f6', '#020617'],
   controls: [

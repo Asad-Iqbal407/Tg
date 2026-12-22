@@ -14,6 +14,7 @@ export const mergeGame: GameDefinition = {
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#f97316',
   gradient: ['#f97316', '#3b0764'],
   controls: [

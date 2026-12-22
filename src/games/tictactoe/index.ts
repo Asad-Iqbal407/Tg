@@ -13,6 +13,7 @@ export const tictactoeGame: GameDefinition = {
   height: 880,
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
+  unhurried: true,
   accent: '#fb7185',
   gradient: ['#14b8a6', '#042f2e'],
   controls: [

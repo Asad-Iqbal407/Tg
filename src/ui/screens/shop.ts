@@ -1,16 +1,20 @@
 import { GAMES } from '../../games/registry';
+import type { GameId } from '../../games/types';
 import { BOOSTS, isFree, type Price, SKINS, UPGRADES } from '../../meta/catalog';
 import { upgradeLevel } from '../../meta/profile';
 import type { App, Screen } from '../app';
 import { fmt, h } from '../dom';
 import { icon } from '../icons';
 import { confirmDialog } from '../overlay';
+import { gamePicker, lastPlayedGame } from '../picker';
 import { drawSkinPreview } from '../previews';
 
 type Tab = 'skins' | 'boosts' | 'upgrades';
 
 export function shopScreen(app: App, params: string[]): Screen {
   let tab: Tab = params[0] === 'boosts' || params[0] === 'upgrades' ? params[0] : 'skins';
+  /** Whose skins are on show. A player who has played starts with their latest game, not a wall of 152 skins. */
+  let game: GameId | 'all' = (app.arcade.profile.totals['all.plays'] ?? 0) > 0 ? lastPlayedGame(app) : 'all';
   const el = h('section', { class: 'screen' });
 
   const priceEl = (p: Price) =>
@@ -60,7 +64,19 @@ export function shopScreen(app: App, params: string[]): Screen {
   const skinsView = () => {
     const wrap = h('div', { class: 'shop-sections' });
     const p = app.arcade.profile;
+    wrap.appendChild(
+      gamePicker<'all'>(app, {
+        label: 'Skins for',
+        value: game,
+        extra: [['all', 'All games']],
+        onChange: (id) => {
+          game = id;
+          render();
+        },
+      }),
+    );
     for (const g of GAMES) {
+      if (game !== 'all' && g.id !== game) continue;
       const grid = h('div', { class: 'shop-grid' });
       for (const s of SKINS.filter((k) => k.gameId === g.id)) {
         const owned = p.owned.includes(s.id);

@@ -1,9 +1,10 @@
-import { GAMES, gameTitle } from '../../games/registry';
+import { gameTitle } from '../../games/registry';
 import type { GameId } from '../../games/types';
 import { ACHIEVEMENTS, achievementProgress, unlockedCount } from '../../meta/achievements';
 import type { App, Screen } from '../app';
 import { fmt, h } from '../dom';
 import { icon } from '../icons';
+import { gamePicker } from '../picker';
 
 export function achievementsScreen(app: App): Screen {
   let filter: GameId | 'all' | 'arcade' = 'all';
@@ -18,27 +19,18 @@ export function achievementsScreen(app: App): Screen {
       h('span', { text: `${pct}%` }),
     );
     ring.style.setProperty('--p', String(unlocked / ACHIEVEMENTS.length));
-    const chips = h('div', { class: 'tabs tabs--scroll', attrs: { role: 'tablist' } });
-    const options: [typeof filter, string][] = [
-      ['all', 'All'],
-      ['arcade', 'Arcade'],
-      ...GAMES.map((g) => [g.id, g.title] as [GameId, string]),
-    ];
-    for (const [id, label] of options) {
-      chips.appendChild(
-        h('button', {
-          class: `tab ${filter === id ? 'is-active' : ''}`,
-          text: label,
-          attrs: { type: 'button', role: 'tab', 'aria-selected': filter === id ? 'true' : 'false' },
-          on: {
-            click: () => {
-              filter = id;
-              render();
-            },
-          },
-        }),
-      );
-    }
+    const picker = gamePicker<'all' | 'arcade'>(app, {
+      label: 'Show',
+      value: filter,
+      extra: [
+        ['all', 'All achievements'],
+        ['arcade', 'Arcade-wide'],
+      ],
+      onChange: (id) => {
+        filter = id;
+        render();
+      },
+    });
     const list = h('ul', { class: 'achievements' });
     const items = ACHIEVEMENTS.filter(
       (a) => filter === 'all' || (filter === 'arcade' ? a.gameId === null : a.gameId === filter),
@@ -106,7 +98,7 @@ export function achievementsScreen(app: App): Screen {
         ),
         ring,
       ),
-      chips,
+      picker,
       list,
     );
   };

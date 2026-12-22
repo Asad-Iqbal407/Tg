@@ -4,6 +4,7 @@ import type { App } from './app';
 import { append, countUp, duration, fmt, h } from './dom';
 import { icon } from './icons';
 import { Modal } from './overlay';
+import { gapToBest } from './target';
 
 export interface ResultActions {
   playAgain(): void;
@@ -32,6 +33,8 @@ export function showResults(app: App, def: GameDefinition, s: RunSummary, action
   const badges = h('div', { class: 'results__badges' });
   if (s.isNewBest && s.result.score > 0)
     badges.appendChild(h('span', { class: 'badge badge--gold' }, icon('star'), 'New best!'));
+  const gap = gapToBest(s.result.score, s.previousBest);
+  if (gap) badges.appendChild(h('span', { class: 'badge' }, icon('target'), gap));
   if (s.rank !== null)
     badges.appendChild(h('span', { class: 'badge' }, icon('trophy'), `#${s.rank} in Hall of Fame`));
   badges.appendChild(

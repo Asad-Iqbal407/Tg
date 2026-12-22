@@ -149,7 +149,17 @@ export function banner(
   ctx.globalAlpha = Math.max(0, Math.min(1, a));
   ctx.translate(w / 2, h * 0.38);
   ctx.scale(s, s);
-  text(ctx, title, 0, 0, { size: Math.min(64, w / 9), align: 'center', color, strokeWidth: 8 });
+  // A dark band that fades out sideways, so the words read over a busy board (numbers, tiles, bubbles).
+  const size = Math.min(64, w / 9);
+  const low = subtitle ? Math.min(52, w / 11) + size * 0.6 : size * 0.8;
+  const band = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+  band.addColorStop(0, 'rgba(5,8,25,0)');
+  band.addColorStop(0.22, 'rgba(5,8,25,0.72)');
+  band.addColorStop(0.78, 'rgba(5,8,25,0.72)');
+  band.addColorStop(1, 'rgba(5,8,25,0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(-w / 2, -size * 0.85, w, low + size * 0.85);
+  text(ctx, title, 0, 0, { size, align: 'center', color, strokeWidth: 8 });
   if (subtitle)
     text(ctx, subtitle, 0, Math.min(52, w / 11), {
       size: Math.min(24, w / 22),

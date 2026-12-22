@@ -14,6 +14,7 @@ export const archeryGame: GameDefinition = {
   viewport: { minWidth: 480, maxWidth: 720, minHeight: 800, maxHeight: 1000 },
   orientation: 'portrait',
   pointerArea: 'stage',
+  unhurried: true,
   accent: '#facc15',
   gradient: ['#7dd3fc', '#166534'],
   controls: [

@@ -333,7 +333,15 @@ function gameCard(app: App, def: GameDefinition, onFavorite: () => void): HTMLEl
     star,
     h(
       'div',
-      { class: 'game-card__body' },
+      // The whole card opens the game; the buttons inside it do so for keyboards and screen readers.
+      {
+        class: 'game-card__body',
+        on: {
+          click: (e) => {
+            if (!(e.target as Element).closest('button')) open();
+          },
+        },
+      },
       h('h3', { class: 'game-card__title', text: def.title }),
       h('p', { class: 'game-card__tagline', text: def.tagline }),
       h(
