@@ -128,7 +128,8 @@ rules and data model are in [server/README.md](server/README.md).
 - Sharing: the results screen shares your score through the system share sheet, or copies it to the clipboard.
 - Fixed-timestep game loop (60 Hz simulation on any refresh rate). The simulation is deterministic and covered by tests.
 - Input from keyboard, mouse, touch (swipes and on-screen buttons) and gamepads.
-- Pause automatically when the tab is hidden or loses focus. Fullscreen mode. FPS counter.
+- Pause automatically when the tab is hidden or loses focus, and count 3, 2, 1 before a real-time game moves again. Turn-based games (`unhurried` in their definition) resume at once. Fullscreen mode. FPS counter.
+- The score to beat shows under the title while playing, and the results say how far short of it a run fell.
 - Synthesized sound effects and procedural chiptune music for each game, with separate volume controls.
 - Accessibility: keyboard navigation, focus-trapped dialogs, reduced-motion mode (it also respects
   `prefers-reduced-motion`), live-region toasts and a skip link.
