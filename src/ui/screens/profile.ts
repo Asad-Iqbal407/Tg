@@ -1,6 +1,7 @@
 import { GAMES } from '../../games/registry';
 import { ACHIEVEMENTS, unlockedCount } from '../../meta/achievements';
 import { getSkin } from '../../meta/catalog';
+import { MEDAL_NAME, medalFor, MEDALS, medalTally } from '../../meta/medals';
 import { levelInfo } from '../../meta/progression';
 import { NAME_MAX } from '../../meta/profile';
 import type { App, Screen } from '../app';
@@ -76,9 +77,24 @@ export function profileScreen(app: App): Screen {
       tile('Best streak', `${p.daily.best} days`),
       tile('Skins owned', String(p.owned.length)),
     );
+    const won = medalTally(p);
+    const cabinet = h(
+      'ol',
+      { class: 'medal-row medal-row--profile' },
+      ...MEDALS.map((m) =>
+        h(
+          'li',
+          { class: `medal-goal medal--${m} ${won[m] > 0 ? 'is-won' : ''}` },
+          icon('medal'),
+          h('span', { class: 'medal-goal__score', text: fmt(won[m]) }),
+          h('span', { class: 'medal-goal__name', text: MEDAL_NAME[m] }),
+        ),
+      ),
+    );
     const games = h('div', { class: 'profile-games' });
     for (const g of GAMES) {
       const rec = p.games[g.id];
+      const medal = medalFor(g.id, rec.best);
       const rows = Object.entries(g.statLabels).map(([k, label]) => {
         const total = p.totals[`${g.id}.${k}`] ?? 0;
         const best = p.bests[`${g.id}.${k}`] ?? 0;
@@ -96,7 +112,18 @@ export function profileScreen(app: App): Screen {
         h(
           'div',
           { class: 'panel__head' },
-          h('h3', { text: g.title }),
+          h(
+            'h3',
+            null,
+            medal
+              ? h(
+                  'span',
+                  { class: `medal--${medal} is-won`, attrs: { title: `${MEDAL_NAME[medal]} medal` } },
+                  icon('medal'),
+                )
+              : null,
+            g.title,
+          ),
           h('span', { class: 'muted small', text: getSkin(p.equipped[g.id])?.name ?? '' }),
         ),
         h(
@@ -135,6 +162,14 @@ export function profileScreen(app: App): Screen {
       ),
       header,
       overview,
+      h(
+        'h2',
+        { class: 'section-title' },
+        icon('medal'),
+        `Medals (${won.total} of ${GAMES.length * MEDALS.length})`,
+      ),
+      h('p', { class: 'muted small', text: 'Games by the highest medal you have won in them.' }),
+      cabinet,
       h('h2', { class: 'section-title' }, icon('chart'), 'Game stats'),
       games,
     );

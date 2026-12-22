@@ -103,7 +103,7 @@ const WALL_MARGIN = 34;
 const QUACK_EVERY = 2.2;
 
 export class DuckGame extends BaseGame {
-  private round = 1;
+  private round = this.firstStage;
   private phase: Phase = 'intro';
   private phaseT = 0;
   private plan: number[] = [];
@@ -202,6 +202,7 @@ export class DuckGame extends BaseGame {
   }
 
   private startRound(): void {
+    this.reach(this.round);
     this.phase = 'intro';
     this.phaseT = 0;
     this.introT = 0;

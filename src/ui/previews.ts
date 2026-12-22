@@ -1,12 +1,12 @@
 import { NullAudio } from '../core/audio';
 import { chooseLogicalSize } from '../core/engine';
-import { Input } from '../core/input';
+import { type Action, Input } from '../core/input';
 import { TAU } from '../core/math';
 import { Rng } from '../core/rng';
 import { fillRoundRect } from '../games/draw';
 import { HERO } from '../games/platformer/sprites';
 import { drawSprite } from '../games/sprite';
-import { type GameDefinition, NO_INSETS, type SkinData } from '../games/types';
+import { type BoostId, type GameDefinition, NO_INSETS, type SkinData } from '../games/types';
 import type { SkinItem } from '../meta/catalog';
 
 interface PreviewConfig {
@@ -19,33 +19,89 @@ interface PreviewConfig {
    * card's genre pill: for tall boards whose top rows a crop would hide under the pill.
    */
   fit?: 'cover' | 'contain';
+  /** Closer in than filling the card needs, about `focusX` (0 = left, 1 = right) and `focus`. */
+  zoom?: number;
+  focusX?: number;
+  boosts?: BoostId[];
+  /** A later stage, where there is more going on. */
+  stage?: number;
+  /** Keys pressed on the way, as [seconds, action], for games that need a player to look like anything. */
+  keys?: readonly (readonly [number, Action])[];
+}
+
+/** Keys that drop pieces across the well of Block Drop, each moved `n` columns (left if negative) and turned `t` times. */
+function drops(...pieces: [n: number, t: number][]): [number, Action][] {
+  const keys: [number, Action][] = [];
+  pieces.forEach(([n, t], i) => {
+    let at = 0.1 + i * 0.6;
+    const key = (a: Action) => {
+      keys.push([at, a]);
+      at += 0.04;
+    };
+    for (let k = 0; k < t; k++) key('up');
+    for (let k = 0; k < Math.abs(n); k++) key(n < 0 ? 'left' : 'right');
+    key('primary');
+  });
+  return keys;
 }
 
 /** Seed, simulated seconds and framing for card art. */
 const PREVIEW: Record<string, PreviewConfig> = {
-  snake: { seed: 4, seconds: 1.6, focus: 0.5 },
+  snake: {
+    seed: 6,
+    seconds: 2.2,
+    focus: 0.6,
+    focusX: 0.85,
+    zoom: 1.6,
+    boosts: ['head-start'],
+    keys: [
+      [0.25, 'up'],
+      [0.95, 'right'],
+      [1.6, 'down'],
+    ],
+  },
   bombsquad: { seed: 6, seconds: 1.5, focus: 0.5 },
-  tetris: { seed: 8, seconds: 2.0, focus: 0.5 },
+  tetris: {
+    seed: 12,
+    seconds: 8.6,
+    focus: 0.5,
+    fit: 'contain',
+    keys: drops(
+      [-4, 0],
+      [4, 0],
+      [0, 0],
+      [-2, 1],
+      [2, 1],
+      [-4, 1],
+      [4, 1],
+      [0, 2],
+      [-3, 0],
+      [3, 0],
+      [-1, 1],
+      [4, 0],
+      [-4, 0],
+    ),
+  },
   runner: { seed: 4, seconds: 2.6, focus: 0.75 },
   platformer: { seed: 9, seconds: 2.6, focus: 0.5 },
   duck: { seed: 3, seconds: 2.4, focus: 0.5 },
   hill: { seed: 5, seconds: 2.8, focus: 0.5 },
-  galaxy: { seed: 2, seconds: 7.5, focus: 0.3 },
+  galaxy: { seed: 2, seconds: 8, focus: 0.3, fit: 'contain', stage: 10 },
   bubble: { seed: 5, seconds: 1.2, focus: 0.5, fit: 'contain' },
   pong: { seed: 7, seconds: 3.2, focus: 0.5 },
-  breakout: { seed: 3, seconds: 2.4, focus: 0.35 },
+  breakout: { seed: 3, seconds: 2.4, focus: 0.35, fit: 'contain' },
   merge: { seed: 4, seconds: 3.4, focus: 0.5, fit: 'contain' },
   flappy: { seed: 6, seconds: 3.0, focus: 0.55 },
   stack: { seed: 2, seconds: 6, focus: 0.45 },
   memory: { seed: 3, seconds: 1, focus: 0.5, fit: 'contain' },
   mole: { seed: 5, seconds: 14, focus: 0.55 },
   mines: { seed: 2, seconds: 0.5, focus: 0.5, fit: 'contain' },
-  slice: { seed: 4, seconds: 10.6, focus: 0.5 },
+  slice: { seed: 1, seconds: 3.7, focus: 0.5 },
   jumper: { seed: 3, seconds: 6, focus: 0.55 },
   hopper: { seed: 3, seconds: 6, focus: 0.6 },
   sort: { seed: 2, seconds: 1.2, focus: 0.5, fit: 'contain' },
   four: { seed: 2, seconds: 0.3, focus: 0.5, fit: 'contain' },
-  knife: { seed: 3, seconds: 3.2, focus: 0.35 },
+  knife: { seed: 3, seconds: 2.3, focus: 0.3 },
   sudoku: { seed: 2, seconds: 0.2, focus: 0.4, fit: 'contain' },
   simon: { seed: 4, seconds: 1.5, focus: 0.5 },
   maze: { seed: 2, seconds: 3, focus: 0.5, fit: 'contain' },
@@ -58,8 +114,8 @@ const PREVIEW: Record<string, PreviewConfig> = {
   pipes: { seed: 2, seconds: 0.2, focus: 0.45, fit: 'contain' },
   gems: { seed: 2, seconds: 1.5, focus: 0.4, fit: 'contain' },
   hockey: { seed: 2, seconds: 2.5, focus: 0.5 },
-  missile: { seed: 2, seconds: 5, focus: 0.45 },
-  blaster: { seed: 2, seconds: 5, focus: 0.5 },
+  missile: { seed: 2, seconds: 4, focus: 0.45, fit: 'contain', stage: 8 },
+  blaster: { seed: 2, seconds: 4, focus: 0.5, stage: 6 },
   archery: { seed: 2, seconds: 1.0, focus: 0.55 },
 };
 
@@ -80,13 +136,14 @@ function renderFrame(
   const key = `${def.id}:${skin.id}:${size.width}x${size.height}@${targetW}x${targetH}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const scale = Math.min(1, Math.max(targetW / size.width, targetH / size.height));
+  const cfg = PREVIEW[def.id] ?? { seed: 1, seconds: 2.5, focus: 0.5 };
+  const fill = Math.max(targetW / size.width, targetH / size.height) * (cfg.zoom ?? 1);
+  const scale = Math.min(cfg.zoom ? 2 : 1, fill);
   const off = document.createElement('canvas');
   off.width = Math.max(1, Math.round(size.width * scale));
   off.height = Math.max(1, Math.round(size.height * scale));
   const ctx = off.getContext('2d');
   if (!ctx) return null;
-  const cfg = PREVIEW[def.id] ?? { seed: 1, seconds: 2.5, focus: 0.5 };
   const input = new Input();
   // Simple autopilot so action games show something happening.
   if (def.id === 'hill') input.setVirtual('right', true, 'preview');
@@ -97,15 +154,23 @@ function renderFrame(
     input,
     audio: new NullAudio(),
     rng: new Rng(cfg.seed),
-    loadout: { skin, boosts: new Set(), powerDuration: 1 },
+    loadout: { skin, boosts: new Set(cfg.boosts), powerDuration: 1 },
     insets: NO_INSETS,
     reducedMotion: true,
     haptic: () => undefined,
     preview: true,
+    startStage: cfg.stage ?? 1,
   });
   try {
     const steps = Math.round(cfg.seconds * 60);
+    let next = 0;
     for (let i = 0; i < steps; i++) {
+      const key = cfg.keys?.[next];
+      if (key && i >= key[0] * 60) {
+        input.setVirtual(key[1], true, 'preview');
+        input.setVirtual(key[1], false, 'preview');
+        next++;
+      }
       game.update(1 / 60);
       input.postUpdate();
     }
@@ -175,7 +240,10 @@ export function drawGamePreview(
   const cfg = PREVIEW[def.id];
   const cover = previewRect(frame.width, frame.height, tw, th, 'cover', cfg?.focus ?? 0.5);
   if (cfg?.fit !== 'contain') {
-    ctx.drawImage(frame, cover.x, cover.y, cover.w, cover.h);
+    const z = cfg?.zoom ?? 1;
+    const w = cover.w * z;
+    const h = cover.h * z;
+    ctx.drawImage(frame, (tw - w) * (cfg?.focusX ?? 0.5), (th - h) * (cfg?.focus ?? 0.5), w, h);
     return;
   }
   // A dimmed crop fills the card behind the whole board, so the art keeps the game's colours edge to edge.

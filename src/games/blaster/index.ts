@@ -23,6 +23,7 @@ export const blasterGame: GameDefinition = {
   ],
   touchHint: 'Touch where you want to shoot. The cannon fires on its own.',
   touchButtons: [],
+  stageName: 'Wave',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 126, root: 55, scale: 'minor', progression: [0, 3, 6, 5], seed: 257, lead: 'square' },

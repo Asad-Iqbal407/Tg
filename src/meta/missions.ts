@@ -701,6 +701,8 @@ export function applyRunToMissions(
   list: MissionState[],
   gameId: GameId,
   stats: Readonly<Record<string, number>>,
+  /** False for a run that began at a later stage: it cannot win a "reach wave 5" mission by starting on wave 5. */
+  fromStart = true,
 ): MissionState[] {
   const completed: MissionState[] = [];
   for (const m of list) {
@@ -709,7 +711,7 @@ export function applyRunToMissions(
     const before = m.progress;
     if (m.kind === 'plays') m.progress += 1;
     else if (m.kind === 'total') m.progress += Math.max(0, stats[m.stat] ?? 0);
-    else m.progress = Math.max(m.progress, stats[m.stat] ?? 0);
+    else if (fromStart) m.progress = Math.max(m.progress, stats[m.stat] ?? 0);
     m.progress = Math.min(m.target, m.progress);
     if (before < m.target && m.progress >= m.target) completed.push(m);
   }

@@ -27,6 +27,7 @@ export const breakoutGame: GameDefinition = {
   ],
   touchHint: 'Drag anywhere on the screen to slide the paddle. Tap to launch.',
   touchButtons: [],
+  stageName: 'Level',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 128, root: 64, scale: 'minor', progression: [0, 5, 3, 4], seed: 103, lead: 'square' },

@@ -1,3 +1,5 @@
+import type { Finger } from '../core/input';
+
 /**
  * Relative touch steering along one axis, like a trackpad: the paddle moves by how far the finger moves (times
  * `gain`), not to where the finger is. The finger can rest anywhere, never hides the paddle, and a short drag
@@ -92,5 +94,28 @@ export class PressBuffer<T = true> {
   clear(): void {
     this.left = 0;
     this.value = null;
+  }
+}
+
+/**
+ * Shares the fingers on one screen between two players. A finger belongs to the player on whose side it landed until it
+ * lifts, so a drag that strays over the middle never steers the other player.
+ */
+export class TwoHands {
+  private readonly owner = new Map<number, 0 | 1>();
+
+  /** Each player's finger, or null. `sideOf` says whose side a finger that has just landed is on. */
+  update(fingers: readonly Finger[], sideOf: (f: Finger) => 0 | 1): [Finger | null, Finger | null] {
+    for (const id of [...this.owner.keys()]) if (!fingers.some((f) => f.id === id)) this.owner.delete(id);
+    const out: [Finger | null, Finger | null] = [null, null];
+    for (const f of fingers) {
+      let who = this.owner.get(f.id);
+      if (who === undefined) {
+        who = sideOf(f);
+        this.owner.set(f.id, who);
+      }
+      out[who] ??= f;
+    }
+    return out;
   }
 }

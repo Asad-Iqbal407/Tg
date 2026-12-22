@@ -22,6 +22,7 @@ export const lightsGame: GameDefinition = {
   ],
   touchHint: 'Tap a light to flip it and its neighbours. Make the board dark.',
   touchButtons: [],
+  stageName: 'Puzzle',
   scorePerCoin: 250,
   scorePerXp: 60,
   music: { bpm: 90, root: 57, scale: 'minor', progression: [0, 5, 3, 4], seed: 229, lead: 'triangle' },

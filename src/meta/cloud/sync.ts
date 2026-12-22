@@ -200,7 +200,8 @@ export class CloudSync {
     this.started = true;
     this.unsubscribes.push(
       this.opts.events.on((e) => {
-        if (e.type === 'run-finished') this.queueRun(e.summary, e.startedAt);
+        // Unranked runs stay off the shared leaderboard, as they do off this device's.
+        if (e.type === 'run-finished' && e.summary.ranked) this.queueRun(e.summary, e.startedAt);
       }),
       this.store.subscribe(() => this.onLocalChange()),
     );

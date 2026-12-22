@@ -6,7 +6,7 @@ export const mazeGame: GameDefinition = {
   title: 'Maze Chase',
   tagline: 'Eat every dot. Dodge the ghosts. Then turn the tables.',
   description:
-    'Steer through the maze and eat every dot while four ghosts hunt you, each in its own way: one chases you, one cuts you off, one wanders and one keeps its distance. Eat a big power pellet and the ghosts turn blue and run, and you can eat them for points that double with each one. The tunnel on either side wraps round.',
+    'Steer through the maze and eat every dot while four ghosts hunt you, each in its own way: one chases you, one cuts you off, one wanders and one keeps its distance. Eat a big power pellet and the ghosts turn blue and run, and you can eat them for points that double with each one. The tunnels at the sides wrap round, and there are four mazes to clear.',
   genre: 'Maze chase',
   inspiredBy: 'Pac-Man',
   width: 600,
@@ -23,6 +23,7 @@ export const mazeGame: GameDefinition = {
   ],
   touchHint: 'Swipe anywhere to turn. You can swipe a turn early and it is taken at the next corner.',
   touchButtons: [],
+  stageName: 'Maze',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 136, root: 59, scale: 'minor', progression: [0, 3, 4, 3], seed: 191, lead: 'square' },

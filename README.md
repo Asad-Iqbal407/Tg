@@ -5,46 +5,46 @@ The browser app has no runtime dependencies. All graphics and sound are generate
 image or audio files to download, and it keeps working offline after the first visit. Players can
 optionally create an account, which syncs their progress through a small API backed by MongoDB Atlas.
 
-| Game                 | Genre (inspired by)                          | Highlights                                                                                          |
-| -------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Metro Dash**       | Endless 3-lane runner (_Subway Surfers_)     | Pseudo-3D track, ramps onto train roofs, oncoming trains, magnet / 2× / super-jump / jetpack        |
-| **Pixel Quest**      | Side-scrolling platformer (_Super Mario_)    | Levels assembled from hand-built chunks, coyote time and jump buffering, stomps, shells, fireballs  |
-| **Duck Season**      | Shooting gallery (_Duck Hunt_)               | Rounds of 10 ducks, combos, double kills, golden ducks, slow-mo and scatter-shot crates             |
-| **Hill Rider**       | Physics driving (_Hill Climb Racing_)        | Verlet soft-body suspension, fuel, flips and air time, four biomes including a low-gravity Moon     |
-| **Galaxy War**       | Vertical shoot-'em-up (_Galaga_)             | Five weapon levels, bombs, chain multipliers, formations and a Mothership boss every fifth wave     |
-| **Snake Classic**    | Grid snake (_Nokia Snake_)                   | Queued turns, golden apples that slow time, new walls every few apples, a Guardian shield           |
-| **Bomb Squad**       | Bomb arena (_BombSquad_)                     | Lay bombs on the floor and kick them with punch, crates, walker and bomber bots, waves and items    |
-| **Block Drop**       | Falling-block puzzle (_Tetris_)              | Seven-bag randomiser, hold, ghost piece, wall kicks, lock delay and endless levels                  |
-| **Bubble Shooter**   | Classic Pop puzzle (_Bubble Shooter_)        | Matches of three, floating drops, combo multipliers, and a ceiling that sinks every six shots       |
-| **Ping Pong**        | Table tennis (_classic table tennis_)        | Computer rival, edge-of-paddle angles, speeding rallies, long-rally bonuses, first to 11 by two     |
-| **Brick Breaker**    | Paddle and bricks (_Breakout / Arkanoid_)    | Five looping layouts, multi-hit and steel bricks, wide / multi-ball / slow capsules, combo bonuses  |
-| **2048**             | Number puzzle (_2048_)                       | Animated slides and merges, one merge per tile per move, coins for 128+ tiles, play on past 2048    |
-| **Sky Hopper**       | One-tap flier (_Flappy Bird_)                | Narrowing gaps, rising speed, coins inside the gaps, parallax hills, a Guardian shield              |
-| **Stack Tower**      | One-tap timing (_Stack_)                     | Overhangs sliced off, perfect drops that snap and regrow the block, a colour-shifting tower         |
-| **Memory Match**     | Memory puzzle (_Concentration_)              | Twelve drawn symbols, flip animations, streak multipliers, bigger boards against the clock          |
-| **Whack-a-Mole**     | Reflex arcade (_Whac-A-Mole_)                | 60-second rounds, combo multipliers, golden moles worth coins, bombs that cost time                 |
-| **Minesweeper**      | Logic puzzle (_Minesweeper_)                 | Safe first dig, flood opening, hold-to-flag and a flag mode, chording, more mines every field       |
-| **Fruit Slice**      | Swipe action (_Fruit Ninja_)                 | Blade trail, halves that fly apart, multi-fruit combos, golden fruit, bombs that end the run        |
-| **Sky Jumper**       | Endless climber (_Doodle Jump_)              | Moving, crumbling and spring pads, screen wrap, relative touch steering, a sky that turns to space  |
-| **Road Hopper**      | Endless hopper (_Crossy Road / Frogger_)     | Traffic lanes, logs that carry you, trees in the way, coins on the grass, an eagle for dawdlers     |
-| **Color Sort**       | Sorting puzzle (_Ball Sort Puzzle_)          | Deals proven solvable by a solver, unlimited undo, more colours each level against the clock        |
-| **Connect Four**     | Strategy (_Connect Four_)                    | Alpha-beta computer opponent that looks deeper every win, falling discs, winning-line highlight     |
-| **Knife Hit**        | One-tap timing (_Knife Hit_)                 | Steady, surging and reversing logs, apples on the rim, boss logs every fifth stage                  |
-| **Sudoku**           | Number puzzle (_Sudoku_)                     | Unique-solution puzzles from a solver, pencil notes, peer highlights, fewer givens each puzzle      |
-| **Simon Says**       | Memory game (_Simon_)                        | Four pads with their own sounds, a sequence that grows and quickens, a timeout on every tap         |
-| **Maze Chase**       | Maze chase (_Pac-Man_)                       | Four ghosts with their own chase styles, power pellets, a wrap-round tunnel, faster ghosts per maze |
-| **Mini Golf**        | Putting sport (_mini golf_)                  | Nine holes with sand, water, a windmill and bumpers, slingshot putting, scored against par          |
-| **Hoops**            | Flick sport (_arcade basketball_)            | Flick to shoot, swishes that add time, streak multipliers, a hoop that starts to move               |
-| **Dino Run**         | Endless runner (_the offline dinosaur game_) | Cacti and birds at three heights, ducking and dive-drops, a day and night cycle                     |
-| **Piano Tiles**      | Rhythm reflex (_Piano Tiles_)                | Four lanes, a note for every tile, speed that builds with every tap                                 |
-| **Tic-Tac-Toe**      | Strategy (_noughts and crosses_)             | Minimax opponent that slips less each level, alternating starts, drawn-in marks                     |
-| **Lights Out**       | Logic puzzle (_Lights Out_)                  | Puzzles built from known solutions, par scoring, glowing lights against the clock                   |
-| **Pipe Connect**     | Logic puzzle (_pipe puzzles_)                | Spanning-tree boards from 4x4 to 7x7, water flowing from a central pump                             |
-| **Gem Swap**         | Match-three (_Bejeweled_)                    | Swipe swaps, falling refills, cascade multipliers, bonus time for big lines                         |
-| **Air Hockey**       | Table sport (_air hockey_)                   | Mallet physics with push, a computer that guards and attacks, first to seven                        |
-| **Missile Command**  | Defence (_Missile Command_)                  | Leading shots, chain blasts, splitting missiles, limited ammo per wave                              |
-| **Asteroid Blaster** | Space shooter (_Asteroids_)                  | Auto-firing ship aimed by touch, rocks that split twice, growing waves                              |
-| **Archery**          | Aiming sport (_target archery_)              | Gravity and wind, a partial aim guide, ring scoring, a target that starts to move                   |
+| Game                 | Genre (inspired by)                          | Highlights                                                                                                 |
+| -------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Metro Dash**       | Endless 3-lane runner (_Subway Surfers_)     | Pseudo-3D track, ramps onto train roofs, oncoming trains, magnet / 2× / super-jump / jetpack               |
+| **Pixel Quest**      | Side-scrolling platformer (_Super Mario_)    | Levels assembled from hand-built chunks, coyote time and jump buffering, stomps, shells, fireballs         |
+| **Duck Season**      | Shooting gallery (_Duck Hunt_)               | Rounds of 10 ducks, combos, double kills, golden ducks, slow-mo and scatter-shot crates                    |
+| **Hill Rider**       | Physics driving (_Hill Climb Racing_)        | Verlet soft-body suspension, fuel, flips and air time, four biomes including a low-gravity Moon            |
+| **Galaxy War**       | Vertical shoot-'em-up (_Galaga_)             | Five weapon levels, bombs, chain multipliers, formations and three bosses that take turns every fifth wave |
+| **Snake Classic**    | Grid snake (_Nokia Snake_)                   | Queued turns, golden apples that slow time, new walls every few apples, a Guardian shield                  |
+| **Bomb Squad**       | Bomb arena (_BombSquad_)                     | Lay bombs on the floor and kick them with punch, crates, walker and bomber bots, waves and items           |
+| **Block Drop**       | Falling-block puzzle (_Tetris_)              | Seven-bag randomiser, hold, ghost piece, wall kicks, lock delay and endless levels                         |
+| **Bubble Shooter**   | Classic Pop puzzle (_Bubble Shooter_)        | Matches of three, floating drops, combo multipliers, and a ceiling that sinks every six shots              |
+| **Ping Pong**        | Table tennis (_classic table tennis_)        | Computer rival, edge-of-paddle angles, speeding rallies, long-rally bonuses, first to 11 by two            |
+| **Brick Breaker**    | Paddle and bricks (_Breakout / Arkanoid_)    | Twelve looping layouts, multi-hit and steel bricks, wide / multi-ball / slow capsules, combo bonuses       |
+| **2048**             | Number puzzle (_2048_)                       | Animated slides and merges, one merge per tile per move, coins for 128+ tiles, play on past 2048           |
+| **Sky Hopper**       | One-tap flier (_Flappy Bird_)                | Narrowing gaps, rising speed, coins inside the gaps, parallax hills, a Guardian shield                     |
+| **Stack Tower**      | One-tap timing (_Stack_)                     | Overhangs sliced off, perfect drops that snap and regrow the block, a colour-shifting tower                |
+| **Memory Match**     | Memory puzzle (_Concentration_)              | Twelve drawn symbols, flip animations, streak multipliers, bigger boards, then cards that trade places     |
+| **Whack-a-Mole**     | Reflex arcade (_Whac-A-Mole_)                | 60-second rounds, combo multipliers, golden moles worth coins, bombs that cost time                        |
+| **Minesweeper**      | Logic puzzle (_Minesweeper_)                 | Safe first dig, flood opening, hold-to-flag and a flag mode, chording, more mines every field              |
+| **Fruit Slice**      | Swipe action (_Fruit Ninja_)                 | Blade trail, halves that fly apart, multi-fruit combos, golden fruit, bombs that end the run               |
+| **Sky Jumper**       | Endless climber (_Doodle Jump_)              | Moving, crumbling and spring pads, screen wrap, relative touch steering, a sky that turns to space         |
+| **Road Hopper**      | Endless hopper (_Crossy Road / Frogger_)     | Traffic lanes, logs that carry you, trees in the way, coins on the grass, an eagle for dawdlers            |
+| **Color Sort**       | Sorting puzzle (_Ball Sort Puzzle_)          | Deals proven solvable by a solver, unlimited undo, more colours each level against the clock               |
+| **Connect Four**     | Strategy (_Connect Four_)                    | Alpha-beta computer opponent that looks deeper every win, falling discs, winning-line highlight            |
+| **Knife Hit**        | One-tap timing (_Knife Hit_)                 | Steady, surging and reversing logs, apples on the rim, boss logs every fifth stage                         |
+| **Sudoku**           | Number puzzle (_Sudoku_)                     | Unique-solution puzzles from a solver, pencil notes, peer highlights, fewer givens each puzzle             |
+| **Simon Says**       | Memory game (_Simon_)                        | Four pads with their own sounds, a sequence that grows and quickens, a timeout on every tap                |
+| **Maze Chase**       | Maze chase (_Pac-Man_)                       | Four mazes, ghosts with their own chase styles, power pellets, wrap-round tunnels, faster every maze       |
+| **Mini Golf**        | Putting sport (_mini golf_)                  | Eighteen holes with sand, water, windmills and bumpers, slingshot putting, scored against par              |
+| **Hoops**            | Flick sport (_arcade basketball_)            | Flick to shoot, swishes that add time, streak multipliers, a hoop that starts to move                      |
+| **Dino Run**         | Endless runner (_the offline dinosaur game_) | Cacti and birds at three heights, ducking and dive-drops, a day and night cycle                            |
+| **Piano Tiles**      | Rhythm reflex (_Piano Tiles_)                | Four lanes, a note for every tile, speed that builds with every tap                                        |
+| **Tic-Tac-Toe**      | Strategy (_noughts and crosses_)             | Minimax opponent that slips less each level, alternating starts, drawn-in marks                            |
+| **Lights Out**       | Logic puzzle (_Lights Out_)                  | Puzzles built from known solutions, par scoring, glowing lights against the clock                          |
+| **Pipe Connect**     | Logic puzzle (_pipe puzzles_)                | Spanning-tree boards from 4x4 to 8x8, water flowing from a central pump                                    |
+| **Gem Swap**         | Match-three (_Bejeweled_)                    | Swipe swaps, falling refills, cascade multipliers, bonus time for big lines                                |
+| **Air Hockey**       | Table sport (_air hockey_)                   | Mallet physics with push, a computer that guards and attacks, first to seven                               |
+| **Missile Command**  | Defence (_Missile Command_)                  | Leading shots, chain blasts, splitting missiles, limited ammo per wave                                     |
+| **Asteroid Blaster** | Space shooter (_Asteroids_)                  | Auto-firing ship aimed by touch, rocks that split twice, growing waves                                     |
+| **Archery**          | Aiming sport (_target archery_)              | Gravity and wind, a partial aim guide, ring scoring, a target that starts to move                          |
 
 All characters, names, pixel art and sounds are original. The games are inspired by those
 classics and are not affiliated with them.
@@ -59,12 +59,17 @@ Every run feeds one profile:
 - **Daily login**: a 7-day reward calendar. The streak resets if you miss a day.
 - **Daily missions**: three a day (easy, medium and hard), the same set for everyone on a given date.
 - **Daily Challenge**: every game's lobby offers today's run, the same seeded run for everyone on a given date. The first run that scores pays a one-time bonus of 50 coins and 50 XP, and later tries only chase the day's best.
-- **128 achievements** in bronze, silver, gold and platinum tiers, each paying coins and gems.
+- **Medals**: bronze, silver, gold and platinum scores for every game, shown on its card and in its lobby. Each pays coins (and gems from gold up) once.
+- **131 achievements** in bronze, silver, gold and platinum tiers, each paying coins and gems.
 - **Shop**:
   - **Skins**: 152, four per game. Hill Rider vehicles and Galaxy War ships also change handling and stats.
   - **Boosts**: four single-use items. Coin Doubler, XP Booster, Guardian (a one-time save that works differently in each game) and Power Start.
   - **Upgrades**: four permanent upgrades. Lucky Charm (more coins), Scholar (more XP), Overclock (longer power-ups) and Loyalty Card (bigger daily rewards).
 - **Hall of Fame**: your top 10 runs per game.
+
+Games made of levels, waves, mazes or holes let a run begin at any stage you have already reached. Such a run
+earns coins, XP and achievements, but it is unranked: high scores, the Hall of Fame, medals and "in one run"
+missions only count runs from the start.
 
 Rewards are always banked, whether you finish, quit or restart. A run shorter than 3 seconds with
 no score isn't recorded, so missions and achievements can't be farmed by starting and quitting.
@@ -81,7 +86,7 @@ use it on other devices.
   seen, the game asks which copy to keep. Creating an account keeps this device's progress and uploads it.
 - **Sync** sends profile changes shortly after you stop making them. While you are offline, changes stay
   on the device and are sent when the connection returns.
-- **Runs** are posted to your account when they finish, while you are signed in. A run that cannot be
+- **Runs** from the start of a game are posted to your account when they finish, while you are signed in. A run that cannot be
   posted waits for a retry. Up to 50 runs can wait; past that, the oldest is dropped.
 - **Leaderboards**: the Hall of Fame shows your best runs for each game, and the global top 10 for each
   game comes from the server.
@@ -124,7 +129,8 @@ rules and data model are in [server/README.md](server/README.md).
 
 ## Platform features
 
-- Finding games: search by title, genre or category, filter by category or by your starred favourites (kept in your profile and synced with your account), and a "Jump back in" row of recently played games.
+- Finding games: search by title, genre or category, filter by category or by your starred favourites (kept in your profile and synced with your account), a "Jump back in" row of recently played games, and a "Surprise me" button.
+- Two players on one device: Ping Pong, Air Hockey, Connect Four and Tic-Tac-Toe, sharing the screen or the keyboard, with a running tally and rematches. These matches are for fun and record nothing.
 - Sharing: the results screen shares your score through the system share sheet, or copies it to the clipboard.
 - Fixed-timestep game loop (60 Hz simulation on any refresh rate). The simulation is deterministic and covered by tests.
 - Input from keyboard, mouse, touch (swipes and on-screen buttons) and gamepads.

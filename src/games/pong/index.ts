@@ -28,6 +28,11 @@ export const pongGame: GameDefinition = {
     { action: 'up', label: 'UP', side: 'left', wide: true },
     { action: 'down', label: 'DOWN', side: 'right', wide: true },
   ],
+  versus: {
+    players: ['left paddle', 'right paddle'],
+    touch: 'Lay the phone between you: each player drags on their own side.',
+    keys: 'Player 1: W and S. Player 2: ↑ and ↓.',
+  },
   scorePerCoin: 200,
   scorePerXp: 60,
   music: { bpm: 138, root: 62, scale: 'major', progression: [0, 5, 3, 4], seed: 97, lead: 'triangle' },

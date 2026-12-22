@@ -23,6 +23,12 @@ export const hockeyGame: GameDefinition = {
   ],
   touchHint: 'Drag your mallet around the bottom half and hit the puck.',
   touchButtons: [],
+  stageName: 'Level',
+  versus: {
+    players: ['near end', 'far end'],
+    touch: 'Sit at either end of the phone and drag the mallet on your half.',
+    keys: 'Player 1: W A S D. Player 2: arrow keys.',
+  },
   scorePerCoin: 250,
   scorePerXp: 60,
   music: { bpm: 132, root: 62, scale: 'minor', progression: [0, 5, 3, 4], seed: 241, lead: 'square' },

@@ -11,6 +11,7 @@ import type { GameDefinition } from '../../games/types';
 import { ACHIEVEMENTS, unlockedCount } from '../../meta/achievements';
 import { getSkin, toSkinData } from '../../meta/catalog';
 import { DAILY_REWARDS } from '../../meta/daily';
+import { MEDAL_NAME, medalFor, MEDALS, medalTally, nextMedal } from '../../meta/medals';
 import { levelInfo, levelUpReward } from '../../meta/progression';
 import type { App, Screen } from '../app';
 import { compact, fmt, h } from '../dom';
@@ -41,7 +42,7 @@ export function countWord(n: number): string {
 }
 
 /** What the games list is showing: everything, the starred games, or one category. */
-type Filter = 'all' | 'favorites' | Category;
+type Filter = 'all' | 'favorites' | 'versus' | Category;
 
 /** The search and filter, kept across redraws of the screen (claiming the daily reward redraws it). */
 interface HomeView {
@@ -168,6 +169,7 @@ function gamesSection(app: App, view: HomeView): HTMLElement {
         label: CATEGORY_LABEL[c],
         count: GAMES.filter((g) => CATEGORY_OF[g.id] === c).length,
       })),
+      { id: 'versus', label: '2 players', count: GAMES.filter((g) => g.versus).length },
     ];
   };
   const renderChips = () => {
@@ -199,6 +201,7 @@ function gamesSection(app: App, view: HomeView): HTMLElement {
     const favs = app.arcade.profile.favorites;
     let games = GAMES.filter((g) => matchesQuery(g, view.query));
     if (view.filter === 'favorites') games = games.filter((g) => favs.includes(g.id));
+    else if (view.filter === 'versus') games = games.filter((g) => g.versus);
     else if (view.filter !== 'all') games = games.filter((g) => CATEGORY_OF[g.id] === view.filter);
     return games;
   };
@@ -276,6 +279,31 @@ function gamesSection(app: App, view: HomeView): HTMLElement {
       { class: 'games__bar' },
       h('h2', { class: 'section-title games__title', text: 'Games' }),
       h('label', { class: 'search' }, search),
+      h(
+        'button',
+        {
+          class: 'btn btn--ghost surprise',
+          attrs: { type: 'button', 'aria-label': 'Surprise me: open a random game', title: 'Surprise me' },
+          on: {
+            click: () => {
+              // Something from the list on show, but not the game played last.
+              const last = recentGames(
+                app.arcade.profile.games,
+                GAMES.map((g) => g.id),
+                1,
+              )[0];
+              const shown = visible();
+              const pool = shown.length > 1 ? shown.filter((g) => g.id !== last) : shown;
+              const pick = pool[Math.floor(Math.random() * pool.length)];
+              if (!pick) return;
+              app.sfx('select');
+              app.openLobby(pick.id);
+            },
+          },
+        },
+        icon('dice'),
+        h('span', { class: 'surprise__label', text: 'Surprise me' }),
+      ),
     ),
     chips,
     list,
@@ -316,6 +344,12 @@ function gameCard(app: App, def: GameDefinition, onFavorite: () => void): HTMLEl
     },
     icon('star'),
   );
+  const medal = medalFor(def.id, rec.best);
+  const goal = nextMedal(def.id, rec.best);
+  const medalTitle = [
+    medal ? `${MEDAL_NAME[medal]} medal.` : 'No medal yet.',
+    goal ? `${MEDAL_NAME[goal.medal]} at ${fmt(goal.score)}.` : 'Every medal won!',
+  ].join(' ');
   const card = h(
     'article',
     { class: 'game-card' },
@@ -349,6 +383,14 @@ function gameCard(app: App, def: GameDefinition, onFavorite: () => void): HTMLEl
         { class: 'game-card__meta' },
         h('span', { attrs: { title: 'Best score' } }, icon('trophy'), rec.best > 0 ? compact(rec.best) : '—'),
         h('span', { attrs: { title: 'Plays' } }, icon('restart'), fmt(rec.plays)),
+        h(
+          'span',
+          {
+            class: `game-card__medal ${medal ? `medal--${medal} is-won` : ''}`,
+            attrs: { title: medalTitle, role: 'img', 'aria-label': medalTitle },
+          },
+          icon('medal'),
+        ),
         h(
           'button',
           { class: 'btn btn--primary btn--sm', attrs: { type: 'button' }, on: { click: open } },
@@ -449,6 +491,7 @@ function sidePanels(app: App, rerender: () => void, accountEl: HTMLElement): HTM
       'div',
       { class: 'mini-stats' },
       mini('Achievements', `${unlocked}/${ACHIEVEMENTS.length}`),
+      mini('Medals', `${medalTally(p).total}/${GAMES.length * MEDALS.length}`),
       mini('Coins earned', compact(p.totals['all.coinsEarned'] ?? 0)),
       mini('Games played', fmt(p.totals['all.plays'] ?? 0)),
     ),

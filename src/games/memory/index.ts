@@ -6,7 +6,7 @@ export const memoryGame: GameDefinition = {
   title: 'Memory Match',
   tagline: 'Flip two cards. Find every pair before time runs out.',
   description:
-    'Turn the cards over two at a time and remember what you saw. Find a matching pair and it stays face up; miss and both turn back. Matches in a row multiply your points. Clear the board for a time bonus, and each level deals a bigger board. The run ends when the clock runs out.',
+    'Turn the cards over two at a time and remember what you saw. Find a matching pair and it stays face up; miss and both turn back. Matches in a row multiply your points. Clear the board for a time bonus, and each level deals a bigger board. From level six, careless misses make two cards trade places. The run ends when the clock runs out.',
   genre: 'Memory puzzle',
   inspiredBy: 'Concentration',
   width: 600,
@@ -22,6 +22,7 @@ export const memoryGame: GameDefinition = {
   ],
   touchHint: 'Tap a card to turn it over.',
   touchButtons: [],
+  stageName: 'Level',
   scorePerCoin: 250,
   scorePerXp: 60,
   music: { bpm: 100, root: 64, scale: 'major', progression: [0, 3, 4, 5], seed: 131, lead: 'triangle' },

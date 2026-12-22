@@ -2,6 +2,7 @@ import { approach } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import { BaseGame } from '../base';
 import { banner, fillRoundRect, progressBar, roundRectPath, text } from '../draw';
+import { squeeze } from '../pace';
 import { drawStatBar, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
 import { drawSymbol, SYMBOLS } from './symbols';
@@ -30,6 +31,10 @@ const STREAK_COIN = 4;
 const CLEAR_SEC = 1.4;
 const PEEK_SEC = 2;
 const SHIELD_SECONDS = 15;
+/** From this level, every few wrong pairs two face-down cards trade places. */
+const SWAP_LEVEL = 6;
+const MISSES_PER_SWAP = 3;
+const SWAP_SEC = 0.6;
 
 /** Rows of four cards on a level: 3, 4, 5, then 6 from level 4 on. */
 export function rowsFor(level: number): number {
@@ -57,6 +62,9 @@ export class MemoryGame extends BaseGame {
   private picks: number[] = [];
   /** Seconds left before a wrong pair turns back, or 0. */
   private wrongT = 0;
+  /** Wrong pairs on this level, and the two cards sliding into each other's place (`t` runs from 1 to 0). */
+  private misses = 0;
+  private swap: { a: number; b: number; t: number } | null = null;
   private timeLeft = 0;
   private levelTime = 1;
   private streak = 0;
@@ -73,12 +81,16 @@ export class MemoryGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['pairs', 'levels', 'streak']) this.addStat(key, 0);
-    this.startLevel(1);
+    this.startLevel(this.firstStage);
   }
 
   protected tick(dt: number): void {
     for (const c of this.cards) c.turn = approach(c.turn, c.up || this.peekT > 0 ? 1 : 0, FLIP_RATE * dt);
     this.bannerT = Math.max(0, this.bannerT - dt);
+    if (this.swap) {
+      this.swap.t -= dt / SWAP_SEC;
+      if (this.swap.t <= 0) this.swap = null;
+    }
     if (this.isEnding) return;
     if (this.clearT > 0) {
       this.clearT -= dt;
@@ -161,11 +173,14 @@ export class MemoryGame extends BaseGame {
 
   private startLevel(level: number): void {
     this.level = level;
+    this.reach(level);
     const pairs = (rowsFor(level) * COLS) / 2;
     this.cards = deal(this.rng, pairs);
     this.picks = [];
     this.wrongT = 0;
-    this.levelTime = timeFor(pairs);
+    this.levelTime = Math.round(timeFor(pairs) * squeeze(level, 4, 0.65));
+    this.misses = 0;
+    this.swap = null;
     this.timeLeft = this.levelTime;
     this.cursor = 0;
     this.bannerT = 1.6;
@@ -231,9 +246,9 @@ export class MemoryGame extends BaseGame {
 
   private flip(i: number): void {
     const card = this.cards[i];
-    if (!card || card.up || card.matched) return;
+    if (!card || card.up || card.matched || i === this.swap?.a || i === this.swap?.b) return;
     // A third pick turns a wrong pair back straight away, so a quick player never waits.
-    if (this.wrongT > 0) this.turnBackWrong();
+    if (this.wrongT > 0) this.turnBackWrong(i);
     card.up = true;
     this.picks.push(i);
     this.audio.play('click', { volume: 0.5 });
@@ -286,13 +301,28 @@ export class MemoryGame extends BaseGame {
     this.audio.play('bump', { volume: 0.5 });
   }
 
-  private turnBackWrong(): void {
+  /** Turns a wrong pair back. `picked` is the card just tapped, which must not move from under the finger. */
+  private turnBackWrong(picked = -1): void {
     for (const k of this.picks) {
       const c = this.cards[k];
       if (c && !c.matched) c.up = false;
     }
     this.picks = [];
     this.wrongT = 0;
+    this.misses++;
+    if (this.level >= SWAP_LEVEL && this.misses % MISSES_PER_SWAP === 0) this.swapTwo(picked);
+  }
+
+  /** Two face-down cards slide into each other's place, in full view. */
+  private swapTwo(picked: number): void {
+    const free = this.cards.map((_, i) => i).filter((i) => !this.cards[i]?.matched && i !== picked);
+    if (free.length < 4) return;
+    this.rng.shuffle(free);
+    const [a, b] = free as [number, number];
+    [this.cards[a], this.cards[b]] = [this.cards[b] as Card, this.cards[a] as Card];
+    this.swap = { a, b, t: 1 };
+    this.audio.play('whoosh', { volume: 0.6 });
+    this.texts.add(this.W / 2, this.H * 0.5, 'CARDS SWAPPED!', '#fde047', 26 * this.u, 1.1);
   }
 
   private clearLevel(): void {
@@ -322,8 +352,12 @@ export class MemoryGame extends BaseGame {
 
   private drawCard(c: Card, i: number, g: { x: number; y: number; w: number; h: number; gap: number }): void {
     const ctx = this.ctx;
-    const x = g.x + (i % COLS) * (g.w + g.gap);
-    const y = g.y + Math.floor(i / COLS) * (g.h + g.gap);
+    // A swapped card is drawn on its way from the place it came from.
+    const s = this.swap;
+    const from = s && (i === s.a || i === s.b) ? (i === s.a ? s.b : s.a) : i;
+    const k = s && from !== i ? s.t * s.t * (3 - 2 * s.t) : 0;
+    const x = g.x + ((i % COLS) * (1 - k) + (from % COLS) * k) * (g.w + g.gap);
+    const y = g.y + (Math.floor(i / COLS) * (1 - k) + Math.floor(from / COLS) * k) * (g.h + g.gap);
     // The flip squeezes the card to nothing at the half-way point, then opens it on the other side.
     const sx = Math.abs(Math.cos(c.turn * Math.PI));
     const face = c.turn > 0.5;

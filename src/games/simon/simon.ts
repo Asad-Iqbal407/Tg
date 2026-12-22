@@ -103,7 +103,7 @@ export class SimonGame extends BaseGame {
     drawStatBar(ctx, this.W, this.insets.top, this.u, [
       ['SCORE', Math.floor(this.score).toLocaleString('en-US')],
       ['ROUND', String(this.seq.length)],
-      ['BEST', String(this.stats['rounds'] ?? 0)],
+      ['REPEATED', String(this.stats['rounds'] ?? 0)],
     ]);
     const msg = this.phase === 'input' ? 'YOUR TURN' : this.phase === 'show' ? 'WATCH…' : '';
     const { cy, outer } = this.board();

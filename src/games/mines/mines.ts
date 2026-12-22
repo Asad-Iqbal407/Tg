@@ -48,7 +48,7 @@ interface Grid {
 export class MinesGame extends BaseGame {
   private readonly u: number;
   private board: Board;
-  private boardNum = 1;
+  private boardNum = this.firstStage;
   private flagMode = false;
   private shield = false;
   private clearT = 0;
@@ -65,7 +65,8 @@ export class MinesGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['cells', 'boards', 'flags']) this.addStat(key, 0);
-    this.board = new Board(COLS, ROWS, minesFor(1));
+    this.board = new Board(COLS, ROWS, minesFor(this.boardNum));
+    this.reach(this.boardNum);
     if (services.preview) this.previewBoard();
   }
 
@@ -302,6 +303,7 @@ export class MinesGame extends BaseGame {
 
   private nextBoard(): void {
     this.boardNum++;
+    this.reach(this.boardNum);
     this.board = new Board(COLS, ROWS, minesFor(this.boardNum));
     this.flagMode = false;
     this.bannerT = 1.4;

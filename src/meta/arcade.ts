@@ -4,6 +4,7 @@ import { type AchievementDef, newlyCompleted } from './achievements';
 import { defaultSkin, getBoost, getSkin, getUpgrade, isFree, toSkinData } from './catalog';
 import { DAILY_REWARDS, dailyStatus, dayKey, type DailyReward } from './daily';
 import { CHALLENGE_COINS, CHALLENGE_XP, type ChallengeOutcome, challengeOn } from './challenge';
+import { type Medal, MEDAL_REWARD, medalsWon, medalTally } from './medals';
 import { applyRunToMissions, generateMissions } from './missions';
 import { type LevelInfo, type LevelReward, levelInfo, levelUpReward } from './progression';
 import {
@@ -15,6 +16,7 @@ import {
   upgradeLevel,
 } from './profile';
 import { computeRewards, type RewardBreakdown } from './rewards';
+import { reachedStage } from './stages';
 
 export interface RunTicket {
   id: number;
@@ -24,6 +26,15 @@ export interface RunTicket {
   startedAt: number;
   /** The day (YYYY-MM-DD) of the Daily Challenge this run is, or null for an ordinary run. */
   challenge: string | null;
+  /** The stage it begins at: 1, or a later one the player has reached. */
+  stage: number;
+}
+
+export interface RunOptions {
+  /** Play today's Daily Challenge (which always begins at the start). */
+  challenge?: boolean;
+  /** Begin at this stage, as far as the player has reached it. */
+  stage?: number;
 }
 
 export interface RunSummary {
@@ -41,6 +52,12 @@ export interface RunSummary {
   boosts: BoostId[];
   /** Set for a Daily Challenge run. */
   challenge: ChallengeOutcome | null;
+  /** The stage the run began at. */
+  stage: number;
+  /** Whether the score counts for the best, the Hall of Fame and medals: only runs from the very start do. */
+  ranked: boolean;
+  /** Medals this run won, lowest first. */
+  medals: Medal[];
 }
 
 export type ArcadeEvent =
@@ -204,8 +221,8 @@ export class ArcadeService {
   }
 
   /** Validate and consume the selected boosts, returning a ticket for `finishRun`. */
-  startRun(gameId: GameId, requested: readonly BoostId[] = [], challenge = false): RunTicket {
-    this.def(gameId);
+  startRun(gameId: GameId, requested: readonly BoostId[] = [], opts: RunOptions = {}): RunTicket {
+    const def = this.def(gameId);
     const boosts: BoostId[] = [];
     this.store.update((p) => {
       for (const id of new Set(requested)) {
@@ -222,7 +239,10 @@ export class ArcadeService {
       boosts,
       loadout: this.loadoutFor(gameId, boosts),
       startedAt: this.now().getTime(),
-      challenge: challenge ? dayKey(this.now()) : null,
+      challenge: opts.challenge ? dayKey(this.now()) : null,
+      stage: opts.challenge
+        ? 1
+        : Math.min(Math.max(1, Math.floor(opts.stage ?? 1)), reachedStage(this.profile, def)),
     };
     this.activeTicket = ticket;
     return ticket;
@@ -258,6 +278,8 @@ export class ArcadeService {
       coinDoubler: ticket.boosts.includes('coin-doubler'),
       xpBooster: ticket.boosts.includes('xp-booster'),
     });
+    // Skipping the early stages would make high scores easy, so only runs from the start are ranked.
+    const ranked = ticket.stage === 1;
     const levelBefore = levelInfo(p0.xp);
     const previousBest = p0.games[gameId].best;
     const score = Math.max(0, Math.floor(Number.isFinite(result.score) ? result.score : 0));
@@ -269,6 +291,7 @@ export class ArcadeService {
       if (Number.isFinite(v) && v >= 0) runStats[k] = v;
     }
 
+    const medals = ranked ? medalsWon(gameId, previousBest, score) : [];
     let levelUps: LevelReward[] = [];
     let achievements: AchievementDef[] = [];
     let missionsCompleted: MissionState[] = [];
@@ -278,7 +301,7 @@ export class ArcadeService {
     this.store.update((p) => {
       const rec = p.games[gameId];
       rec.plays += 1;
-      rec.best = Math.max(rec.best, score);
+      if (ranked) rec.best = Math.max(rec.best, score);
       rec.totalScore += score;
       rec.totalTime += duration;
       rec.lastPlayed = this.now().getTime();
@@ -286,11 +309,11 @@ export class ArcadeService {
       for (const [k, v] of Object.entries(runStats)) {
         const key = `${gameId}.${k}`;
         p.totals[key] = (p.totals[key] ?? 0) + v;
-        p.bests[key] = Math.max(p.bests[key] ?? 0, v);
+        if (ranked || k !== 'score') p.bests[key] = Math.max(p.bests[key] ?? 0, v);
       }
       p.totals['all.plays'] = (p.totals['all.plays'] ?? 0) + 1;
 
-      if (score > 0) {
+      if (score > 0 && ranked) {
         const board = p.leaderboard[gameId];
         const entry = { name: p.name, score, date: this.now().getTime() };
         board.push(entry);
@@ -300,9 +323,17 @@ export class ArcadeService {
         rank = idx >= 0 ? idx + 1 : null;
       }
 
-      missionsCompleted = applyRunToMissions(p.missions.list, gameId, runStats);
+      missionsCompleted = applyRunToMissions(p.missions.list, gameId, runStats, ranked);
       if (ticket.challenge) challenge = this.recordChallenge(p, gameId, ticket.challenge, score);
       this.addCoins(p, rewards.coins + (challenge?.bonusCoins ?? 0));
+      for (const m of medals) {
+        this.addCoins(p, MEDAL_REWARD[m].coins);
+        p.gems += MEDAL_REWARD[m].gems;
+      }
+      // Counted from the scores, so medals won before there were medals count too.
+      const tally = medalTally(p);
+      p.totals['all.medals'] = tally.total;
+      p.totals['all.goldMedals'] = tally.gold + tally.platinum;
       levelUps = this.addXp(p, rewards.xp + (challenge?.bonusXp ?? 0));
       achievements = this.checkAchievements(p);
     });
@@ -319,13 +350,16 @@ export class ArcadeService {
       levelBefore,
       levelAfter: levelInfo(this.profile.xp),
       levelUps,
-      isNewBest: score > previousBest,
+      isNewBest: ranked && score > previousBest,
       previousBest,
       rank,
       achievements,
       missionsCompleted,
       boosts: ticket.boosts,
       challenge,
+      stage: ticket.stage,
+      ranked,
+      medals,
     };
     this.emit({ type: 'run-finished', summary, startedAt: ticket.startedAt });
     return summary;

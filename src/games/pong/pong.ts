@@ -1,6 +1,7 @@
+import type { Finger } from '../../core/input';
 import { clamp } from '../../core/math';
 import { BaseGame } from '../base';
-import { TouchDrag } from '../drag';
+import { TouchDrag, TwoHands } from '../drag';
 import type { GameServices } from '../types';
 import {
   type Ball,
@@ -71,6 +72,9 @@ export class PongGame extends BaseGame {
   private readonly drag = new TouchDrag();
   /** Seconds the current arrow key direction has been held, for the key ramp. */
   private keyHeld = 0;
+  /** Two players: whose finger is whose, and each player's drag, key ramp and last finger. */
+  private readonly hands = new TwoHands();
+  private readonly players = [0, 1].map(() => ({ drag: new TouchDrag(), held: 0, finger: -2 }));
 
   constructor(services: GameServices) {
     super(services);
@@ -79,6 +83,7 @@ export class PongGame extends BaseGame {
     this.playerY = (t.top + t.bottom) / 2;
     this.rival = new Rival(this.rng, this.playerY);
     if (this.hasBoost('head-start')) this.playerPts = HEAD_START_POINTS;
+    if (this.versus) this.serves = this.versus.round % 2;
     for (const key of ['points', 'rallies', 'longestRally', 'wins', 'aces']) this.addStat(key, 0);
     this.beginServe();
   }
@@ -87,8 +92,11 @@ export class PongGame extends BaseGame {
     if (this.isEnding) return;
     const t = this.table();
     const half = paddleHalf(t);
-    this.movePlayer(dt, t, half);
-    this.rival.update(dt, this.ball, !this.serving && this.ball.vx > 0, t, half, this.u, speedScale(t));
+    if (this.versus) this.moveBoth(dt, t, half);
+    else {
+      this.movePlayer(dt, t, half);
+      this.rival.update(dt, this.ball, !this.serving && this.ball.vx > 0, t, half, this.u, speedScale(t));
+    }
     if (this.serving) {
       this.serveT -= dt;
       if (this.serveT <= 0) this.launch();
@@ -128,6 +136,7 @@ export class PongGame extends BaseGame {
         shots: this.shots,
         serving: this.serving,
         server: this.server,
+        versus: this.versus !== null,
       });
     }
   }
@@ -185,6 +194,25 @@ export class PongGame extends BaseGame {
       this.playerY += clamp(clamp(this.ball.y, lo, hi) - this.playerY, -max, max);
     }
     this.playerY = clamp(this.playerY, lo, hi);
+  }
+
+  /** Two players: each drags on their own side of the table, or has their own keys (W and S left, arrows right). */
+  private moveBoth(dt: number, t: Table, half: number): void {
+    const [left, right] = this.hands.update(this.input.fingers(), (f) => (f.x < this.W / 2 ? 0 : 1));
+    const steer = (who: 0 | 1, finger: Finger | null, axis: number, y: number): number => {
+      const p = this.players[who];
+      if (!p) return y;
+      const fresh = finger !== null && finger.id !== p.finger;
+      p.finger = finger?.id ?? -2;
+      const jump = (t.bottom - t.top) * 0.4;
+      const dragged = p.drag.update(finger !== null, fresh, finger?.y ?? 0, y, TOUCH_GAIN, jump);
+      p.held = axis !== 0 ? p.held + dt : 0;
+      const ramp = Math.min(1, p.held / KEY_RAMP_SEC);
+      const speed = (PLAYER_SPEED + (KEY_MAX - PLAYER_SPEED) * ramp) * speedScale(t);
+      return clamp(dragged ?? y + axis * speed * dt, t.top + half, t.bottom - half);
+    };
+    this.playerY = steer(0, left, this.input.keyAxis('KeyW', 'KeyS'), this.playerY);
+    this.rival.y = steer(1, right, this.input.keyAxis('ArrowUp', 'ArrowDown'), this.rival.y);
   }
 
   /** One physics sub-step: walls, paddle contacts, then a point if the ball has left the table. */
@@ -274,7 +302,7 @@ export class PongGame extends BaseGame {
    */
   private scorePoint(winner: Side): void {
     const t = this.table();
-    const ace = winner === 'player' && this.server === 'player' && this.shots === 1;
+    const ace = this.server === winner && this.shots === 1 && (winner === 'player' || this.versus !== null);
     this.addStat('rallies');
     this.maxStat('longestRally', this.shots);
     // Popups stay clear of the side edges, so a point scored at the edge still shows its text in full.
@@ -285,7 +313,7 @@ export class PongGame extends BaseGame {
       this.texts.add(
         (t.left + t.right) / 2,
         t.top + 40 * this.u,
-        'LONG RALLY +50',
+        this.versus ? 'LONG RALLY!' : 'LONG RALLY +50',
         pal.ball,
         20 * this.u,
         1.2,
@@ -308,7 +336,8 @@ export class PongGame extends BaseGame {
       this.audio.play('powerup');
     } else {
       this.rivalPts++;
-      this.audio.play('bump');
+      if (ace) this.texts.add(at.x, at.y, 'ACE!', pal.rival, 26 * this.u, 1.1);
+      this.audio.play(ace ? 'reward' : this.versus ? 'coin' : 'bump');
     }
     this.particles.emit({
       x: at.x,
@@ -341,6 +370,11 @@ export class PongGame extends BaseGame {
   }
 
   private finish(winner: Side): void {
+    if (this.versus) {
+      this.audio.play('win');
+      this.endMatch(winner === 'player' ? 1 : 2, `${this.playerPts} – ${this.rivalPts}`, 1.4);
+      return;
+    }
     if (winner === 'player') {
       this.addStat('wins');
       this.audio.play('win');

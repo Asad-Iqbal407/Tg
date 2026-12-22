@@ -25,6 +25,7 @@ export const sudokuGame: GameDefinition = {
   ],
   touchHint: 'Tap a square, then tap a number. NOTES pencils in candidates.',
   touchButtons: [],
+  stageName: 'Puzzle',
   scorePerCoin: 400,
   scorePerXp: 90,
   music: { bpm: 84, root: 60, scale: 'major', progression: [0, 4, 5, 3], seed: 179, lead: 'triangle' },

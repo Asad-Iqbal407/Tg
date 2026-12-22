@@ -19,6 +19,8 @@ export interface Score {
   serving: boolean;
   /** Whose serve it is, shown in the middle pill while the serve waits. */
   server: 'player' | 'computer';
+  /** Two people are playing, so the sides are called P1 and P2. */
+  versus: boolean;
 }
 
 /** Smallest score band text, in logical px: about 12 CSS px on the smallest landscape phone stage (L1). */
@@ -126,15 +128,16 @@ export function drawScoreBand(
   const pillW = Math.max(Math.min(176 * u, W * 0.22), BAND_TEXT_MIN * 8);
   const pillH = head * 0.6;
   hudPill(ctx, cx - pillW / 2, cy - pillH / 2, pillW, pillH);
-  const label = s.serving ? (s.server === 'player' ? 'YOUR SERVE' : 'CPU SERVE') : `RALLY ${s.shots}`;
+  const [left, right] = s.versus ? ['P1', 'P2'] : ['YOUR', 'CPU'];
+  const label = s.serving ? `${s.server === 'player' ? left : right} SERVE` : `RALLY ${s.shots}`;
   text(ctx, label, cx, cy, {
     size: Math.max(BAND_TEXT_MIN, Math.round(pillH * 0.5)),
     align: 'center',
     color: s.serving && s.server === 'player' ? pal.player : '#fff',
   });
   const sides: readonly [number, number, string, string][] = [
-    [W * 0.26, s.player, 'YOU', pal.player],
-    [W * 0.74, s.rival, 'CPU', pal.rival],
+    [W * 0.26, s.player, s.versus ? 'PLAYER 1' : 'YOU', pal.player],
+    [W * 0.74, s.rival, s.versus ? 'PLAYER 2' : 'CPU', pal.rival],
   ];
   for (const [x, value, label, colour] of sides) {
     text(ctx, String(value), x, cy - head * 0.13, {

@@ -125,9 +125,9 @@ export class TilesGame extends BaseGame {
     ctx.restore();
     if (this.services.preview) return;
     drawStatBar(ctx, this.W, this.insets.top, this.u, [
+      ['SCORE', Math.floor(this.score).toLocaleString('en-US')],
       ['TILES', String(this.next)],
       ['SPEED', speedAfter(this.next, this.hasBoost('head-start')).toFixed(1)],
-      ['BEST', String(this.stats['tiles'] ?? 0)],
     ]);
   }
 

@@ -2,9 +2,17 @@ import { chooseLogicalSize, fittedArea, GameLoop, type LogicalSize, Viewport } f
 import { type Action, Input } from '../core/input';
 import { challengeSeed } from '../meta/challenge';
 import { Rng } from '../core/rng';
-import type { BoostId, GameDefinition, GameInstance, GameResult, Insets } from '../games/types';
+import type {
+  BoostId,
+  GameDefinition,
+  GameInstance,
+  GameResult,
+  Insets,
+  VersusOutcome,
+} from '../games/types';
 import type { RunSummary, RunTicket } from '../meta/arcade';
 import { getBoost } from '../meta/catalog';
+import { MEDAL_NAME, MEDAL_REWARD, medalCount, MEDALS, nextMedal } from '../meta/medals';
 import type { App } from './app';
 import { fmt, h, isTouchDevice } from './dom';
 import { icon, type IconName } from './icons';
@@ -19,6 +27,16 @@ import {
 } from './orientation';
 import { showResults } from './results';
 import { targetLine } from './target';
+
+/** What a visit to the play screen is: an ordinary run, or one of these. */
+export interface PlayMode {
+  /** Today's Daily Challenge (the shared seed). */
+  challenge?: boolean;
+  /** A match between two people on this device. It records and pays nothing. */
+  versus?: boolean;
+  /** Begin at this stage, one the player has reached before. */
+  stage?: number;
+}
 
 /** Runs shorter than this with zero score are discarded instead of recorded. */
 const TRIVIAL_RUN_SECONDS = 3;
@@ -113,6 +131,14 @@ export class PlayScreen {
   private readonly targetEl: HTMLElement;
   private target = 0;
   private targetBeaten = false;
+  /** Medals won at this game so far, counting this run, so a new one is announced once. */
+  private medals = 0;
+  private challengeMode: boolean;
+  private readonly versusMode: boolean;
+  private startStage: number;
+  /** Two-player matches won on this visit by each player, and how many were played. */
+  private readonly tally: [number, number] = [0, 0];
+  private matches = 0;
   private targetSteps = 0;
   /** The "3, 2, 1" over a run that is about to move again. */
   private readonly countEl: HTMLElement;
@@ -156,9 +182,12 @@ export class PlayScreen {
     private readonly app: App,
     private readonly def: GameDefinition,
     private readonly initialBoosts: BoostId[],
-    /** Whether this is today's Daily Challenge (the shared seed); Play again keeps it so. */
-    private challengeMode = false,
+    /** Kept by Play again. */
+    mode: PlayMode = {},
   ) {
+    this.challengeMode = mode.challenge ?? false;
+    this.versusMode = (mode.versus ?? false) && def.versus !== undefined;
+    this.startStage = mode.stage ?? 1;
     this.runSize = { width: def.width, height: def.height };
     this.fpsEl = h('span', { class: 'play__fps', attrs: { hidden: !app.settings.showFps } });
     this.muteBtn = this.headerButton('Toggle sound', 'volume', () => this.toggleMute());
@@ -251,14 +280,17 @@ export class PlayScreen {
     window.addEventListener('gamepadconnected', this.onGamepadConnected);
     this.viewport.onRefit = this.onRefit;
     this.viewport.fit();
-    this.newRun(this.initialBoosts, this.challengeMode);
+    this.newRun(this.initialBoosts);
     this.viewport.canvas.focus({ preventScroll: true });
   }
 
-  private newRun(boosts: BoostId[], challenge = this.challengeMode): void {
+  private newRun(boosts: BoostId[]): void {
     this.stopMenuPad();
-    this.challengeMode = challenge;
-    this.ticket = this.app.arcade.startRun(this.def.id, boosts, challenge);
+    const challenge = this.challengeMode;
+    this.ticket = this.versusMode
+      ? null
+      : this.app.arcade.startRun(this.def.id, boosts, { challenge, stage: this.startStage });
+    if (this.ticket) this.startStage = this.ticket.stage;
     this.app.audio.stopEngines();
     this.stepped = false;
     this.stopCountdown();
@@ -266,9 +298,10 @@ export class PlayScreen {
       ? this.app.arcade.challengeStatus(this.def.id).best
       : this.app.arcade.profile.games[this.def.id].best;
     this.targetBeaten = false;
+    this.medals = medalCount(this.def.id, this.app.arcade.profile.games[this.def.id].best);
     this.build();
     this.showTarget();
-    if (this.ticket.boosts.length > 0) {
+    if (this.ticket && this.ticket.boosts.length > 0) {
       this.app.toaster.show({
         title: 'Boosts active',
         body: boostNames(this.ticket.boosts),
@@ -291,7 +324,7 @@ export class PlayScreen {
    */
   private build(): void {
     const ticket = this.ticket;
-    if (!ticket) return;
+    if (!ticket && !this.versusMode) return;
     this.game?.destroy();
     this.game = null;
     this.input.reset();
@@ -312,14 +345,15 @@ export class PlayScreen {
       input: this.input,
       audio: this.app.audio,
       rng: new Rng(
-        ticket.challenge
+        ticket?.challenge
           ? challengeSeed(ticket.challenge, this.def.id)
           : (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0,
       ),
-      loadout: ticket.loadout,
+      loadout: ticket?.loadout ?? this.app.arcade.loadoutFor(this.def.id),
       insets: this.insets,
       reducedMotion: this.app.reducedMotion,
       haptic: (ms) => this.app.haptic(ms),
+      ...(ticket ? { startStage: ticket.stage } : { versus: { round: this.matches } }),
     });
   }
 
@@ -342,7 +376,17 @@ export class PlayScreen {
   private showTarget(): void {
     this.targetSteps = 0;
     if (!this.game) return;
-    const line = targetLine(this.game.getResult().score, this.target, this.challengeMode);
+    if (this.versusMode || this.startStage > 1) {
+      const text = this.versusMode
+        ? this.tallyLine()
+        : `From ${this.def.stageName} ${this.startStage} · unranked`;
+      if (this.targetEl.textContent !== text) this.targetEl.textContent = text;
+      return;
+    }
+    const score = this.game.getResult().score;
+    const held = Math.max(score, this.app.arcade.profile.games[this.def.id].best);
+    this.announceMedal(medalCount(this.def.id, held));
+    const line = targetLine(score, this.target, this.challengeMode, nextMedal(this.def.id, held));
     if (this.targetEl.textContent !== line.text) this.targetEl.textContent = line.text;
     this.targetEl.classList.toggle('is-beaten', line.beaten);
     if (!line.beaten || this.targetBeaten) return;
@@ -352,6 +396,31 @@ export class PlayScreen {
     // On a phone held sideways the header is a rail of buttons with no room for the line, so a toast says it.
     if (this.targetEl.offsetParent === null)
       this.app.toaster.show({ title: line.text, icon: 'trophy', tone: 'gold', ms: 1800 });
+  }
+
+  /** How this sitting stands, for the line under the title. */
+  private tallyLine(): string {
+    const [a, b] = this.tally;
+    if (this.matches === 0) return 'Two players · first match';
+    if (a === b) return `Two players · level at ${a}–${b}`;
+    return `Player ${a > b ? 1 : 2} leads ${Math.max(a, b)}–${Math.min(a, b)}`;
+  }
+
+  /** A medal is news the moment the score reaches it. The run pays its reward when it ends. */
+  private announceMedal(count: number): void {
+    if (count <= this.medals) return;
+    this.medals = count;
+    const medal = MEDALS[count - 1];
+    if (!medal) return;
+    this.app.sfx('reward');
+    this.app.haptic(40);
+    this.app.toaster.show({
+      title: `${MEDAL_NAME[medal]} medal!`,
+      body: `+${MEDAL_REWARD[medal].coins} coins`,
+      icon: 'medal',
+      tone: 'gold',
+      ms: 2200,
+    });
   }
 
   private draw(frameDt: number): void {
@@ -673,6 +742,11 @@ export class PlayScreen {
     // by hand leaves the game.
     const lost = this.game?.isOver() ?? false;
     const seconds = this.game?.getResult().durationSec ?? 0;
+    const outcome = this.versusMode && lost ? (this.game?.outcome?.() ?? null) : null;
+    if (outcome) {
+      this.showMatch(outcome);
+      return;
+    }
     const summary = this.settle();
     if (!summary) {
       if (lost) this.showTooQuick(seconds);
@@ -687,6 +761,12 @@ export class PlayScreen {
         this.resultsOpen = false;
         this.newRun([]);
       },
+      playFrom: (stage) => {
+        this.resultsOpen = false;
+        this.challengeMode = false;
+        this.startStage = stage;
+        this.newRun([]);
+      },
       changeLoadout: () => {
         this.resultsOpen = false;
         this.app.returnToLobby(this.def.id);
@@ -696,6 +776,72 @@ export class PlayScreen {
         this.app.navigate('');
       },
     });
+    this.startMenuPad();
+  }
+
+  /** The end of a two-player match: who won, the tally of this sitting, and a rematch. */
+  private showMatch(outcome: VersusOutcome): void {
+    this.resultsOpen = true;
+    this.matches++;
+    if (outcome.winner === 1) this.tally[0]++;
+    else if (outcome.winner === 2) this.tally[1]++;
+    this.updateRotateHint();
+    const leave = (): void => {
+      this.resultsOpen = false;
+      this.app.navigate('');
+    };
+    const modal = new Modal(this.app.overlayHost, {
+      title: outcome.winner === 0 ? 'It’s a draw' : `Player ${outcome.winner} wins!`,
+      className: 'modal--small modal--match',
+      onDismiss: leave,
+    });
+    modal.el.style.setProperty('--accent', this.def.accent);
+    const act = (fn: () => void) => () => {
+      modal.close();
+      fn();
+    };
+    const side = (who: 1 | 2) =>
+      h(
+        'div',
+        { class: `match__side ${outcome.winner === who ? 'is-winner' : ''}` },
+        h('span', { class: 'muted small', text: `Player ${who}` }),
+        h('strong', { class: 'match__wins', text: String(this.tally[who - 1]) }),
+      );
+    modal.body.append(
+      h('p', { class: 'match__detail', text: outcome.detail }),
+      h(
+        'div',
+        { class: 'match__tally', attrs: { 'aria-label': 'Matches won' } },
+        side(1),
+        h('span', { class: 'match__dash', attrs: { 'aria-hidden': 'true' }, text: '–' }),
+        side(2),
+      ),
+      h(
+        'div',
+        { class: 'pause__actions' },
+        h(
+          'button',
+          {
+            class: 'btn btn--primary',
+            attrs: { type: 'button' },
+            on: {
+              click: act(() => {
+                this.resultsOpen = false;
+                this.newRun([]);
+              }),
+            },
+          },
+          icon('restart'),
+          'Rematch',
+        ),
+        h(
+          'button',
+          { class: 'btn btn--ghost', attrs: { type: 'button' }, on: { click: act(leave) } },
+          icon('home'),
+          'Arcade',
+        ),
+      ),
+    );
     this.startMenuPad();
   }
 
@@ -775,28 +921,34 @@ export class PlayScreen {
       );
     const result = this.game.getResult();
     this.fitBtn = btn('Restart to fit this screen', 'btn--ghost', 'expand', () => this.restart());
+    const versus = this.versusMode;
+    const say = versus ? this.def.versus : undefined;
     modal.body.append(
-      h(
-        'p',
-        { class: 'pause__score' },
-        h('span', { class: 'muted', text: 'Score ' }),
-        h('strong', { text: fmt(result.score) }),
-        h('span', { class: 'muted', text: ` · ${fmt(result.coins)} coins` }),
-      ),
+      say
+        ? h('p', { class: 'pause__score muted', text: this.sawTouch ? say.touch : say.keys })
+        : h(
+            'p',
+            { class: 'pause__score' },
+            h('span', { class: 'muted', text: 'Score ' }),
+            h('strong', { text: fmt(result.score) }),
+            h('span', { class: 'muted', text: ` · ${fmt(result.coins)} coins` }),
+          ),
       h(
         'div',
         { class: 'pause__actions' },
         btn('Resume', 'btn--primary', 'play', () => this.resume()),
         this.fitBtn,
         btn('Restart', 'btn--ghost', 'restart', () => this.restart()),
-        btn('End run', 'btn--ghost', 'flag', () => {
+        btn(versus ? 'End match' : 'End run', 'btn--ghost', 'flag', () => {
           this.closePauseModal();
           this.finish();
         }),
       ),
       h('p', {
         class: 'muted small',
-        text: 'Ending or restarting still banks the coins and XP you earned so far.',
+        text: versus
+          ? 'Two-player matches are just for fun: they don’t change your scores or coins.'
+          : 'Ending or restarting still banks the coins and XP you earned so far.',
       }),
     );
     this.updateFitOffer();
@@ -906,7 +1058,8 @@ export class PlayScreen {
 
   private buildTouchControls(): void {
     const mode = this.app.settings.touchControls;
-    if (mode === 'off' || this.def.touchButtons.length === 0) return;
+    // Two players share the whole screen, a half each, so there is no pad to press.
+    if (mode === 'off' || this.def.touchButtons.length === 0 || this.versusMode) return;
     const wrap = h('div', { class: 'touch-controls', attrs: { 'aria-hidden': 'true' } });
     const sides = {
       left: h('div', { class: 'touch-controls__side touch-controls__side--left' }),

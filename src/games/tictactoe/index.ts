@@ -23,6 +23,12 @@ export const tictactoeGame: GameDefinition = {
   ],
   touchHint: 'Tap a square to place your X.',
   touchButtons: [],
+  stageName: 'Level',
+  versus: {
+    players: ['X', 'O'],
+    touch: 'Take turns: tap a square to mark it.',
+    keys: 'Take turns with the arrow keys and Space, or click a square.',
+  },
   scorePerCoin: 300,
   scorePerXp: 60,
   music: { bpm: 96, root: 62, scale: 'major', progression: [0, 3, 4, 0], seed: 227, lead: 'triangle' },

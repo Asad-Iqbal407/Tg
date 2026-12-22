@@ -6,7 +6,7 @@ export const pipesGame: GameDefinition = {
   title: 'Pipe Connect',
   tagline: 'Turn the pipes until the water reaches every one.',
   description:
-    'The pump in the middle pushes water into a scrambled grid of pipes. Tap a tile to turn it a quarter, and line up the ends so the water flows on. Connect every pipe on the board before time runs out. The grid grows from four by four up to seven by seven.',
+    'The pump in the middle pushes water into a scrambled grid of pipes. Tap a tile to turn it a quarter, and line up the ends so the water flows on. Connect every pipe on the board before time runs out. The grid grows from four by four up to eight by eight, and then the clock tightens.',
   genre: 'Logic puzzle',
   inspiredBy: 'Pipe connecting puzzles',
   width: 600,
@@ -22,6 +22,7 @@ export const pipesGame: GameDefinition = {
   ],
   touchHint: 'Tap a pipe to turn it. Connect every pipe to the pump in the middle.',
   touchButtons: [],
+  stageName: 'Puzzle',
   scorePerCoin: 250,
   scorePerXp: 60,
   music: { bpm: 96, root: 62, scale: 'major', progression: [0, 4, 5, 3], seed: 233, lead: 'triangle' },

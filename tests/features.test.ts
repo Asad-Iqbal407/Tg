@@ -19,10 +19,10 @@ describe('Daily Challenge', () => {
     const coins0 = arcade.profile.coins;
     const xp0 = arcade.profile.xp;
     // A run that scores nothing does not take the bonus.
-    const dud = arcade.finishRun(arcade.startRun('mole', [], true), result(0));
+    const dud = arcade.finishRun(arcade.startRun('mole', [], { challenge: true }), result(0));
     expect(dud.challenge).toMatchObject({ attempt: 1, bonusCoins: 0, bonusXp: 0 });
     expect(arcade.challengeStatus('mole').bonusAvailable).toBe(true);
-    const first = arcade.finishRun(arcade.startRun('mole', [], true), result(500));
+    const first = arcade.finishRun(arcade.startRun('mole', [], { challenge: true }), result(500));
     expect(first.challenge).toMatchObject({
       attempt: 2,
       bestToday: 500,
@@ -30,7 +30,7 @@ describe('Daily Challenge', () => {
       bonusXp: CHALLENGE_XP,
       beatBest: false,
     });
-    const again = arcade.finishRun(arcade.startRun('mole', [], true), result(900));
+    const again = arcade.finishRun(arcade.startRun('mole', [], { challenge: true }), result(900));
     expect(again.challenge).toMatchObject({ attempt: 3, bestToday: 900, bonusCoins: 0, beatBest: true });
     expect(arcade.challengeStatus('mole')).toMatchObject({ plays: 3, best: 900, bonusAvailable: false });
     // The bonus is added on top of the runs' own rewards (level-ups and achievements pay on top of that again).
@@ -42,11 +42,11 @@ describe('Daily Challenge', () => {
   it('is a fresh challenge the next day, and other games keep their own', () => {
     let day = 9;
     const { arcade } = makeArcade(() => new Date(2026, 9, day, 12));
-    arcade.finishRun(arcade.startRun('mole', [], true), result(400));
+    arcade.finishRun(arcade.startRun('mole', [], { challenge: true }), result(400));
     expect(arcade.challengeStatus('golf')).toMatchObject({ plays: 0, bonusAvailable: true });
     day = 10;
     expect(arcade.challengeStatus('mole')).toMatchObject({ plays: 0, best: 0, bonusAvailable: true });
-    const next = arcade.finishRun(arcade.startRun('mole', [], true), result(100));
+    const next = arcade.finishRun(arcade.startRun('mole', [], { challenge: true }), result(100));
     expect(next.challenge).toMatchObject({ attempt: 1, bestToday: 100, bonusCoins: CHALLENGE_COINS });
   });
 
@@ -59,14 +59,14 @@ describe('Daily Challenge', () => {
 
   it('a run abandoned before it starts does not count', () => {
     const { arcade } = makeArcade();
-    arcade.abandonRun(arcade.startRun('mole', [], true));
+    arcade.abandonRun(arcade.startRun('mole', [], { challenge: true }));
     expect(arcade.challengeStatus('mole')).toMatchObject({ plays: 0, bonusAvailable: true });
   });
 
   it('counts the day a run started, even if it ends after midnight', () => {
     let day = 9;
     const { arcade } = makeArcade(() => new Date(2026, 9, day, 23, 59));
-    const ticket = arcade.startRun('mole', [], true);
+    const ticket = arcade.startRun('mole', [], { challenge: true });
     day = 10;
     const s = arcade.finishRun(ticket, result(200));
     expect(s.challenge?.day).toBe('2026-10-09');

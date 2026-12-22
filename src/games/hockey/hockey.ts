@@ -1,5 +1,7 @@
+import type { Finger } from '../../core/input';
 import { clamp, TAU } from '../../core/math';
 import { BaseGame } from '../base';
+import { TwoHands } from '../drag';
 import { banner, fillRoundRect, shade, text } from '../draw';
 import { statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
@@ -61,13 +63,14 @@ export class HockeyGame extends BaseGame {
   private cpu: Body = { x: 0, y: 0, vx: 0, vy: 0 };
   private myGoals = 0;
   private cpuGoals = 0;
-  private level = 1;
+  private level = this.firstStage;
   private faceT = FACE_OFF_SEC;
   private resultT = 0;
   private result: 'win' | 'loss' | null = null;
   private shield = false;
   private flash = 0;
   private pinchT = 0;
+  private readonly hands = new TwoHands();
 
   constructor(services: GameServices) {
     super(services);
@@ -85,8 +88,11 @@ export class HockeyGame extends BaseGame {
       if (this.resultT <= 0) this.afterMatch();
       return;
     }
-    this.moveMe(dt);
-    this.moveCpu(dt);
+    if (this.versus) this.moveBoth(dt);
+    else {
+      this.moveMe(dt);
+      this.moveCpu(dt);
+    }
     if (this.faceT > 0) {
       this.faceT -= dt;
       return;
@@ -148,12 +154,17 @@ export class HockeyGame extends BaseGame {
     }
     // Score painted on the ice under the play.
     ctx.globalAlpha = 0.18;
-    text(ctx, String(this.cpuGoals), cx, mid - 110 * this.u, {
+    ctx.save();
+    ctx.translate(cx, mid - 110 * this.u);
+    // The second player sits at the far end, so their score faces them.
+    if (this.versus) ctx.rotate(Math.PI);
+    text(ctx, String(this.cpuGoals), 0, 0, {
       size: Math.round(90 * this.u),
       align: 'center',
       color: '#0f172a',
       stroke: null,
     });
+    ctx.restore();
     text(ctx, String(this.myGoals), cx, mid + 110 * this.u, {
       size: Math.round(90 * this.u),
       align: 'center',
@@ -174,7 +185,9 @@ export class HockeyGame extends BaseGame {
     if (this.services.preview) return;
     text(
       ctx,
-      `LEVEL ${this.level}  ·  ${this.myGoals} – ${this.cpuGoals}  ·  SCORE ${Math.floor(this.score)}`,
+      this.versus
+        ? `PLAYER 1   ${this.myGoals} – ${this.cpuGoals}   PLAYER 2`
+        : `LEVEL ${this.level}  ·  ${this.myGoals} – ${this.cpuGoals}  ·  SCORE ${Math.floor(this.score)}`,
       this.W / 2,
       this.insets.top + 26 * this.u,
       {
@@ -183,14 +196,16 @@ export class HockeyGame extends BaseGame {
       },
     );
     if (this.result) {
+      const won = this.result === 'win';
+      const title = this.versus ? `PLAYER ${won ? 1 : 2} WINS!` : won ? 'YOU WIN!' : 'CPU WINS';
       banner(
         ctx,
         this.W,
         this.H,
-        this.result === 'win' ? 'YOU WIN!' : 'CPU WINS',
-        this.result === 'win' ? `Level ${this.level + 1} next` : '',
+        title,
+        won && !this.versus ? `Level ${this.level + 1} next` : '',
         1 - this.resultT / RESULT_SEC,
-        this.result === 'win' ? '#86efac' : '#fde047',
+        won ? '#86efac' : '#fde047',
       );
     }
   }
@@ -206,6 +221,7 @@ export class HockeyGame extends BaseGame {
   }
 
   private newMatch(): void {
+    if (!this.versus) this.reach(this.level);
     this.myGoals = this.hasBoost('head-start') ? 1 : 0;
     this.cpuGoals = 0;
     this.result = null;
@@ -213,7 +229,7 @@ export class HockeyGame extends BaseGame {
     const cx = (r.left + r.right) / 2;
     this.me = { x: cx, y: r.bottom - 90 * this.u, vx: 0, vy: 0 };
     this.cpu = { x: cx, y: r.top + 90 * this.u, vx: 0, vy: 0 };
-    this.faceOff(true);
+    this.faceOff(!this.versus || this.versus.round % 2 === 0);
   }
 
   /** The puck waits still in the half of the side that let the goal in. */
@@ -229,8 +245,6 @@ export class HockeyGame extends BaseGame {
     const r = this.rink();
     const mid = (r.top + r.bottom) / 2;
     const p = this.input.pointer;
-    const prevX = this.me.x;
-    const prevY = this.me.y;
     let tx = this.me.x;
     let ty = this.me.y;
     if (p.down || (p.active && !p.touch && p.inside)) {
@@ -243,18 +257,44 @@ export class HockeyGame extends BaseGame {
       tx += this.input.axisX() * KEY_SPEED * this.u * dt;
       ty += this.input.axisY() * KEY_SPEED * this.u * dt;
     }
+    this.glide(this.me, tx, ty, mid, r.bottom, dt);
+  }
+
+  /** Moves a player's mallet toward (tx, ty), kept between the rails and the heights `top` and `bottom`. */
+  private glide(b: Body, tx: number, ty: number, top: number, bottom: number, dt: number): void {
+    const r = this.rink();
+    const prevX = b.x;
+    const prevY = b.y;
     const max = PLAYER_MAX * this.u * dt;
-    const dx = tx - this.me.x;
-    const dy = ty - this.me.y;
+    const dx = tx - b.x;
+    const dy = ty - b.y;
     const d = Math.hypot(dx, dy);
     const k = d > max ? max / d : 1;
-    this.me.x += dx * k;
-    this.me.y += dy * k;
     const m = MALLET_R * this.u;
-    this.me.x = clamp(this.me.x, r.left + m, r.right - m);
-    this.me.y = clamp(this.me.y, mid + m, r.bottom - m);
-    this.me.vx = dt > 0 ? (this.me.x - prevX) / dt : 0;
-    this.me.vy = dt > 0 ? (this.me.y - prevY) / dt : 0;
+    b.x = clamp(b.x + dx * k, r.left + m, r.right - m);
+    b.y = clamp(b.y + dy * k, top + m, bottom - m);
+    b.vx = dt > 0 ? (b.x - prevX) / dt : 0;
+    b.vy = dt > 0 ? (b.y - prevY) / dt : 0;
+  }
+
+  /** Two players: each drags the mallet on their own half, or has their own keys (W A S D below, arrows above). */
+  private moveBoth(dt: number): void {
+    const r = this.rink();
+    const mid = (r.top + r.bottom) / 2;
+    const [near, far] = this.hands.update(this.input.fingers(), (f) => (f.y >= mid ? 0 : 1));
+    const step = KEY_SPEED * this.u * dt;
+    const steer = (b: Body, f: Finger | null, ax: number, ay: number, top: number, bottom: number) =>
+      this.glide(b, f ? f.x : b.x + ax * step, f ? f.y : b.y + ay * step, top, bottom, dt);
+    const keys = this.input;
+    steer(this.me, near, keys.keyAxis('KeyA', 'KeyD'), keys.keyAxis('KeyW', 'KeyS'), mid, r.bottom);
+    steer(
+      this.cpu,
+      far,
+      keys.keyAxis('ArrowLeft', 'ArrowRight'),
+      keys.keyAxis('ArrowUp', 'ArrowDown'),
+      r.top,
+      mid,
+    );
   }
 
   /**
@@ -397,12 +437,13 @@ export class HockeyGame extends BaseGame {
       });
     } else {
       this.cpuGoals++;
-      this.audio.play('bump');
+      this.audio.play(this.versus ? 'coin' : 'bump');
     }
     if (this.myGoals >= WIN_GOALS || this.cpuGoals >= WIN_GOALS) {
       this.result = this.myGoals >= WIN_GOALS ? 'win' : 'loss';
       this.resultT = RESULT_SEC;
-      if (this.result === 'win') {
+      if (this.versus) this.audio.play('win');
+      else if (this.result === 'win') {
         this.score += WIN_POINTS * this.level;
         this.coins += 2;
         this.addStat('wins');
@@ -415,6 +456,10 @@ export class HockeyGame extends BaseGame {
 
   /** A won match moves up a level; a lost one ends the run (the shield gives one rematch). */
   private afterMatch(): void {
+    if (this.versus) {
+      this.endMatch(this.result === 'win' ? 1 : 2, `${this.myGoals} – ${this.cpuGoals}`);
+      return;
+    }
     if (this.result === 'loss') {
       if (!this.shield) {
         this.endGame(0.3, false);

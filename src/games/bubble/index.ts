@@ -26,6 +26,7 @@ export const bubbleGame: GameDefinition = {
   ],
   touchHint: 'Drag to aim, let go to fire. Tap the NEXT bubble to swap.',
   touchButtons: [],
+  stageName: 'Level',
   scorePerCoin: 400,
   scorePerXp: 80,
   music: { bpm: 132, root: 67, scale: 'major', progression: [0, 5, 3, 4], seed: 83, lead: 'triangle' },

@@ -23,6 +23,7 @@ export const sortGame: GameDefinition = {
   ],
   touchHint: 'Tap a tube to lift its top ball, then tap where it should go.',
   touchButtons: [],
+  stageName: 'Level',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 92, root: 64, scale: 'major', progression: [0, 5, 3, 4], seed: 163, lead: 'triangle' },

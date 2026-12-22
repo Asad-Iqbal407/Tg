@@ -86,7 +86,7 @@ const CPU_SEC = 0.45;
 export class TicTacToeGame extends BaseGame {
   private readonly u: number;
   private board: Board = Array<number>(9).fill(0);
-  private level = 1;
+  private level = this.firstStage;
   private turn: 1 | 2 = 1;
   private games = 0;
   private cpuT = 0;
@@ -104,6 +104,8 @@ export class TicTacToeGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['wins', 'draws']) this.addStat(key, 0);
+    if (!this.versus) this.reach(this.level);
+    else if (this.versus.round % 2 === 1) this.turn = 2;
   }
 
   protected tick(dt: number): void {
@@ -114,7 +116,7 @@ export class TicTacToeGame extends BaseGame {
       if (this.resultT <= 0) this.nextGame();
       return;
     }
-    if (this.turn === 2) {
+    if (this.turn === 2 && !this.versus) {
       this.cpuT -= dt;
       if (this.cpuT <= 0) {
         const skill = this.games === 0 && this.hasBoost('head-start') ? 0 : skillFor(this.level);
@@ -123,7 +125,7 @@ export class TicTacToeGame extends BaseGame {
       return;
     }
     const i = this.services.preview ? cpuMove(this.board, 0.5, this.rng) : this.readSquare();
-    if (i !== null && i >= 0 && !this.board[i]) this.place(i, 1);
+    if (i !== null && i >= 0 && !this.board[i]) this.place(i, this.turn);
   }
 
   render(): void {
@@ -152,14 +154,14 @@ export class TicTacToeGame extends BaseGame {
     });
     if (this.line) {
       const [a, , c] = this.line;
-      ctx.strokeStyle = this.result === 'win' ? '#fde047' : '#f87171';
+      ctx.strokeStyle = this.result === 'win' || this.versus ? '#fde047' : '#f87171';
       ctx.lineWidth = 12 * this.u;
       ctx.beginPath();
       ctx.moveTo(b.x + ((a % 3) + 0.5) * b.cell, b.y + (Math.floor(a / 3) + 0.5) * b.cell);
       ctx.lineTo(b.x + ((c % 3) + 0.5) * b.cell, b.y + (Math.floor(c / 3) + 0.5) * b.cell);
       ctx.stroke();
     }
-    if (this.keyboard && this.turn === 1 && !this.result) {
+    if (this.keyboard && (this.turn === 1 || this.versus) && !this.result) {
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 4 * this.u;
       roundRectPath(
@@ -176,6 +178,33 @@ export class TicTacToeGame extends BaseGame {
     this.texts.render(ctx);
     ctx.restore();
     if (this.services.preview) return;
+    if (this.versus) this.renderVersus(b);
+    else this.renderRun(b);
+  }
+
+  /** Between two players: whose turn it is, then who won. */
+  private renderVersus(b: { y: number; cell: number }): void {
+    const ctx = this.ctx;
+    const playing = this.result ? 0 : this.turn;
+    drawStatBar(ctx, this.W, this.insets.top, this.u, [
+      ['PLAYER 1 (X)', playing === 1 ? 'YOUR TURN' : '—'],
+      ['PLAYER 2 (O)', playing === 2 ? 'YOUR TURN' : '—'],
+    ]);
+    if (!this.result) {
+      const msg = `Player ${this.turn}: place your ${this.turn === 1 ? 'X' : 'O'}`;
+      text(ctx, msg, this.W / 2, b.y + 3 * b.cell + 50 * this.u, {
+        size: Math.round(24 * this.u),
+        align: 'center',
+        color: this.turn === 1 ? this.skinColor('x', '#fb7185') : this.skinColor('o', '#fde047'),
+      });
+      return;
+    }
+    const title = this.result === 'draw' ? 'DRAW' : `PLAYER ${this.result === 'win' ? 1 : 2} WINS!`;
+    banner(ctx, this.W, this.H, title, '', 1 - this.resultT / RESULT_SEC, '#86efac');
+  }
+
+  private renderRun(b: { y: number; cell: number }): void {
+    const ctx = this.ctx;
     drawStatBar(ctx, this.W, this.insets.top, this.u, [
       ['SCORE', Math.floor(this.score).toLocaleString('en-US')],
       ['LEVEL', String(this.level)],
@@ -250,21 +279,15 @@ export class TicTacToeGame extends BaseGame {
   private finish(result: 'win' | 'loss' | 'draw'): void {
     this.result = result;
     this.resultT = RESULT_SEC;
-    if (result === 'win') {
+    if (this.versus) {
+      this.audio.play(result === 'draw' ? 'select' : 'win');
+      if (result !== 'draw') this.cheer();
+    } else if (result === 'win') {
       this.score += WIN_POINTS * this.level;
       this.coins++;
       this.addStat('wins');
       this.audio.play('win');
-      const b = this.grid();
-      this.particles.emit({
-        x: this.W / 2,
-        y: b.y + b.cell * 1.5,
-        count: 30,
-        speed: 260 * this.u,
-        life: 0.9,
-        size: 4,
-        colors: ['#fde047', '#ffffff', '#5eead4'],
-      });
+      this.cheer();
     } else if (result === 'draw') {
       this.score += DRAW_POINTS;
       this.addStat('draws');
@@ -275,8 +298,26 @@ export class TicTacToeGame extends BaseGame {
     }
   }
 
+  private cheer(): void {
+    const b = this.grid();
+    this.particles.emit({
+      x: this.W / 2,
+      y: b.y + b.cell * 1.5,
+      count: 30,
+      speed: 260 * this.u,
+      life: 0.9,
+      size: 4,
+      colors: ['#fde047', '#ffffff', '#5eead4'],
+    });
+  }
+
   /** A win moves up a level, a draw replays it, a loss ends the run (the shield forgives one). Starts alternate. */
   private nextGame(): void {
+    if (this.versus) {
+      const winner = this.result === 'win' ? 1 : this.result === 'loss' ? 2 : 0;
+      this.endMatch(winner, winner === 0 ? 'Nobody got three in a row' : 'Three in a row');
+      return;
+    }
     if (this.result === 'loss') {
       if (!this.shield) {
         this.endGame(0.3, false);
@@ -286,7 +327,7 @@ export class TicTacToeGame extends BaseGame {
       this.texts.add(this.W / 2, this.H * 0.45, 'SHIELD: TRY AGAIN', '#67e8f9', 26 * this.u, 1.3);
       this.audio.play('powerup');
     }
-    if (this.result === 'win') this.level++;
+    if (this.result === 'win') this.reach(++this.level);
     this.games++;
     this.board = Array<number>(9).fill(0);
     this.line = null;

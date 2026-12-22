@@ -777,6 +777,7 @@ describe('Duck Season determinism', () => {
       'doubleKills',
       'goldenDucks',
       'powerups',
+      'stage',
     ];
     for (const k of Object.keys(run.stats)) expect(known).toContain(k);
     expect(run.stats.ducks).toBeGreaterThan(0);

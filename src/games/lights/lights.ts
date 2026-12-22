@@ -1,6 +1,7 @@
 import type { Rng } from '../../core/rng';
 import { BaseGame } from '../base';
 import { banner, fillRoundRect, progressBar, roundRectPath, text } from '../draw';
+import { squeeze } from '../pace';
 import { drawStatBar, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
 
@@ -70,7 +71,7 @@ export class LightsGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['puzzles', 'presses']) this.addStat(key, 0);
-    this.startLevel(1);
+    this.startLevel(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -157,12 +158,13 @@ export class LightsGame extends BaseGame {
 
   private startLevel(level: number): void {
     this.level = level;
+    this.reach(level);
     this.par = pressesFor(level, this.hasBoost('head-start'));
     const { on, solution } = makePuzzle(this.rng, this.par);
     this.on = on;
     if (this.services.preview) for (const i of solution.slice(0, 1)) press(this.on, i);
     this.moves = 0;
-    this.levelTime = 30 + 8 * this.par;
+    this.levelTime = Math.round((30 + 8 * this.par) * squeeze(level, 13));
     this.timeLeft = this.levelTime;
     this.bannerT = 1.3;
   }

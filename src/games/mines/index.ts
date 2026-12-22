@@ -24,6 +24,7 @@ export const minesGame: GameDefinition = {
   ],
   touchHint: 'Tap to dig, hold to flag. The button at the bottom switches to flag mode.',
   touchButtons: [],
+  stageName: 'Field',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 96, root: 57, scale: 'minor', progression: [0, 3, 5, 4], seed: 139, lead: 'triangle' },

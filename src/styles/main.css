@@ -2827,3 +2827,201 @@ body.is-playing .toast__text span {
     display: none;
   }
 }
+
+/* Medals: the same four colours wherever one is shown. A medal not won yet is an outline in grey. */
+.medal--bronze {
+  --medal: #e0915a;
+}
+.medal--silver {
+  --medal: #d5dcea;
+}
+.medal--gold {
+  --medal: var(--gold);
+}
+.medal--platinum {
+  --medal: #7df0e4;
+}
+.medal-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.medal-row--profile {
+  max-width: 520px;
+  margin: 12px 0 8px;
+}
+.medal-goal {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+}
+.medal-goal .icon {
+  width: 26px;
+  height: 26px;
+  opacity: 0.45;
+}
+.medal-goal.is-won {
+  border-color: color-mix(in srgb, var(--medal) 55%, transparent);
+  background: color-mix(in srgb, var(--medal) 12%, transparent);
+}
+.medal-goal.is-won .icon {
+  color: var(--medal);
+  opacity: 1;
+}
+.medal-goal__score {
+  color: var(--text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.medal-goal__name {
+  font-size: 0.75rem;
+}
+.game-card__medal .icon {
+  opacity: 0.35;
+}
+.game-card__medal.is-won .icon,
+.game-stats .is-won .icon {
+  color: var(--medal);
+  opacity: 1;
+}
+.badge--medal {
+  border-color: var(--medal);
+  background: color-mix(in srgb, var(--medal) 18%, transparent);
+}
+.badge--medal .icon {
+  color: var(--medal);
+}
+.unlock--medal > .icon {
+  color: var(--medal);
+}
+.unlock--resume > .icon {
+  color: var(--accent);
+}
+.unlock--resume > div {
+  flex: 1;
+}
+.results__goal {
+  margin: 0;
+  text-align: center;
+}
+
+/* Where a run begins: a row of the stages reached so far. */
+.stage-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 3px;
+  overflow-x: auto;
+}
+.stage-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.stage-chip.is-on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.stage-chip.is-locked {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+.stage-chip.is-locked .icon {
+  width: 18px;
+  height: 18px;
+}
+.stage-chip:focus-visible {
+  outline: 2px solid var(--primary-2);
+  outline-offset: 1px;
+}
+
+/* Two players on one device. */
+.challenge--versus {
+  background: color-mix(in srgb, var(--primary-2) 10%, transparent);
+}
+.challenge--versus p {
+  margin: 0;
+}
+.match__detail {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+.match__tally {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.match__side {
+  display: grid;
+  justify-items: center;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.match__side.is-winner {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+.match__wins {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.match__dash {
+  color: var(--muted);
+  font-size: 1.4rem;
+}
+/* On a phone the dice alone sits beside the search box. */
+@media (max-width: 520px) {
+  .games__bar {
+    flex-wrap: nowrap;
+  }
+  .search {
+    flex-basis: 0;
+    max-width: none;
+  }
+  .surprise {
+    flex: none;
+    width: 46px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .surprise__label {
+    display: none;
+  }
+}
+/* The first stage stays in sight however far the row is scrolled. */
+.stage-chip:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #1b1d4a;
+}
+.stage-chip:first-child.is-on {
+  background: #3b3186;
+}

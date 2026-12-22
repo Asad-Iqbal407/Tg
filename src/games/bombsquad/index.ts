@@ -29,6 +29,7 @@ export const bombsquadGame: GameDefinition = {
     { action: 'primary', label: 'BOMB', side: 'right', slot: 0, wide: true },
     { action: 'secondary', label: 'PUNCH', side: 'right', slot: 1, wide: true },
   ],
+  stageName: 'Wave',
   scorePerCoin: 150,
   scorePerXp: 40,
   music: { bpm: 128, root: 55, scale: 'minor', progression: [0, 6, 3, 4], seed: 71, lead: 'triangle' },

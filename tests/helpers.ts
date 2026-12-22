@@ -44,6 +44,9 @@ export interface CreateGameOptions {
   height?: number;
   insets?: Insets;
   reducedMotion?: boolean;
+  startStage?: number;
+  /** Two players: which match of the sitting this is. */
+  round?: number;
 }
 
 export function createGame(
@@ -66,6 +69,8 @@ export function createGame(
     insets: opts.insets ?? NO_INSETS,
     reducedMotion: opts.reducedMotion ?? false,
     haptic: () => undefined,
+    ...(opts.startStage === undefined ? {} : { startStage: opts.startStage }),
+    ...(opts.round === undefined ? {} : { versus: { round: opts.round } }),
   });
   return { game, input };
 }

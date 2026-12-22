@@ -132,7 +132,7 @@ export class BubbleGame extends BaseGame {
     this.layout = this.baseLayout;
     this.pal = this.palette();
     for (const key of STAT_KEYS) this.addStat(key, 0);
-    this.startLevel(this.hasBoost('head-start') ? 2 : 1);
+    this.startLevel(Math.max(this.firstStage, this.hasBoost('head-start') ? 2 : 1));
   }
 
   protected tick(dt: number): void {
@@ -222,6 +222,7 @@ export class BubbleGame extends BaseGame {
 
   private startLevel(level: number): void {
     this.level = level;
+    this.reach(level);
     this.rows = [];
     this.sunk = 0;
     this.layout = this.baseLayout;

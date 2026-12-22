@@ -57,6 +57,13 @@ export interface PointerState {
   inside: boolean;
 }
 
+/** A finger (or the pressed mouse) on the game area, in logical coordinates. */
+export interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+
 /** Maps client (CSS) coordinates onto the game surface. `inside` defaults to true when omitted. */
 export type CoordMapper = (clientX: number, clientY: number) => { x: number; y: number; inside?: boolean };
 
@@ -204,6 +211,22 @@ export class Input {
 
   axisY(): number {
     return (this.isDown('down') ? 1 : 0) - (this.isDown('up') ? 1 : 0);
+  }
+
+  /**
+   * -1, 0 or 1 from two particular keys (KeyboardEvent codes of mapped keys), for two people sharing a keyboard:
+   * `isDown` cannot tell W from the up arrow.
+   */
+  keyAxis(negative: string, positive: string): number {
+    return (this.heldKeys.has(positive) ? 1 : 0) - (this.heldKeys.has(negative) ? 1 : 0);
+  }
+
+  /** Every finger on the game area, the primary one first, for two people sharing a screen. */
+  fingers(): Finger[] {
+    const p = this.pointer;
+    const out: Finger[] = p.down ? [{ id: this.primaryId ?? -1, x: p.x, y: p.y }] : [];
+    for (const [id, o] of this.others) out.push({ id, x: o.x, y: o.y });
+    return out;
   }
 
   consumeSwipe(): SwipeDir | null {

@@ -40,7 +40,7 @@ export function holePoints(strokes: number, par: number): number {
   return Math.max(0, par + 3 - strokes) * HOLE_POINTS + (strokes === 1 ? ACE_POINTS : 0);
 }
 
-/** Mini Golf: nine holes of putting. Pull back to aim, let go to putt, and finish each hole in as few strokes as you can. */
+/** Mini Golf: eighteen holes of putting. Pull back to aim, let go to putt, and finish each hole in as few strokes as you can. */
 export class GolfGame extends BaseGame {
   private readonly u: number;
   private holeIndex = 0;
@@ -69,7 +69,7 @@ export class GolfGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['holes', 'aces', 'under']) this.addStat(key, 0);
-    this.startHole(0);
+    this.startHole(Math.min(HOLES.length, this.firstStage) - 1);
   }
 
   protected tick(dt: number): void {
@@ -157,6 +157,7 @@ export class GolfGame extends BaseGame {
 
   private startHole(i: number): void {
     this.holeIndex = i;
+    this.reach(i + 1);
     this.hole = HOLES[i] as Hole;
     this.walls = wallsOf(this.hole);
     [this.x, this.y] = this.hole.tee;

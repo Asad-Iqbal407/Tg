@@ -89,7 +89,7 @@ export class MissileGame extends BaseGame {
     this.aimX = this.W / 2;
     this.aimY = this.H * 0.4;
     for (const key of ['missiles', 'waves']) this.addStat(key, 0);
-    this.startWave(1);
+    this.startWave(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -216,6 +216,7 @@ export class MissileGame extends BaseGame {
 
   private startWave(n: number): void {
     this.wave = n;
+    this.reach(n);
     const spec = waveSpec(n);
     this.toLaunch = spec.count;
     this.launchT = 1;

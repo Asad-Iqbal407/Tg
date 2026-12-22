@@ -24,6 +24,12 @@ export const fourGame: GameDefinition = {
   ],
   touchHint: 'Tap a column to drop your disc.',
   touchButtons: [],
+  stageName: 'Level',
+  versus: {
+    players: ['red discs', 'yellow discs'],
+    touch: 'Take turns: tap a column to drop your disc.',
+    keys: 'Take turns with ← → and Space, or click a column.',
+  },
   scorePerCoin: 300,
   scorePerXp: 60,
   music: { bpm: 100, root: 57, scale: 'minor', progression: [0, 3, 4, 0], seed: 167, lead: 'triangle' },

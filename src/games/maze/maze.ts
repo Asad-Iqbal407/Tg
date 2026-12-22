@@ -1,9 +1,9 @@
 import { TAU } from '../../core/math';
 import { BaseGame } from '../base';
 import { banner, text } from '../draw';
-import { drawStatBar, statBarHeight } from '../statbar';
+import { drawStatBar, mixHex, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
-import { cellAt, COLS, type Dir, DIRS, find, open, OPPOSITE, ROWS, STEP } from './map';
+import { cellAt, COLS, type Dir, DIRS, find, mazeFor, open, OPPOSITE, ROWS, STEP } from './map';
 
 const DESIGN_W = 600;
 const LIVES = 3;
@@ -83,7 +83,8 @@ export class MazeGame extends BaseGame {
   private queued: Dir | null = null;
   private ghosts: Ghost[] = [];
   private lives = LIVES;
-  private level = 1;
+  private level = this.firstStage;
+  private map = mazeFor(this.level).rows;
   private frightT = 0;
   /** Ghosts eaten in the current fright, for the doubling score. */
   private eaten = 0;
@@ -98,6 +99,7 @@ export class MazeGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     if (this.hasBoost('shield')) this.lives++;
     for (const key of ['dots', 'ghosts', 'levels']) this.addStat(key, 0);
+    this.reach(this.level);
     this.player = this.spawnPlayer();
     this.fillDots();
     this.resetActors();
@@ -149,7 +151,7 @@ export class MazeGame extends BaseGame {
     if (this.services.preview) return;
     drawStatBar(ctx, this.W, this.insets.top, this.u, [
       ['SCORE', Math.floor(this.score).toLocaleString('en-US')],
-      ['LEVEL', String(this.level)],
+      ['MAZE', String(this.level)],
       ['LIVES', String(Math.max(0, this.lives))],
     ]);
     if (this.clearT > 0) {
@@ -158,16 +160,20 @@ export class MazeGame extends BaseGame {
         this.W,
         this.H,
         'MAZE CLEAR',
-        `Level ${this.level + 1} next`,
+        `Next: ${mazeFor(this.level + 1).name}`,
         1 - this.clearT / CLEAR_SEC,
         '#fde047',
       );
     } else if (this.readyT > 0) {
-      text(ctx, 'READY!', this.W / 2, b.y + 11.5 * b.cell, {
-        size: Math.round(b.cell * 0.9),
-        align: 'center',
-        color: '#fde047',
-      });
+      banner(
+        ctx,
+        this.W,
+        this.H,
+        `MAZE ${this.level}`,
+        `${mazeFor(this.level).name} · Get ready!`,
+        1 - this.readyT / READY_SEC,
+        '#fde047',
+      );
     }
     text(ctx, 'Swipe or use the arrow keys to turn', this.W / 2, b.y + ROWS * b.cell + 26 * this.u, {
       size: Math.round(15 * this.u),
@@ -190,7 +196,7 @@ export class MazeGame extends BaseGame {
     this.power.clear();
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        const k = cellAt(c, r);
+        const k = cellAt(c, r, this.map);
         if (k === '.') this.dots.add(r * COLS + c);
         else if (k === 'o') this.power.add(r * COLS + c);
       }
@@ -198,7 +204,7 @@ export class MazeGame extends BaseGame {
   }
 
   private spawnPlayer(): Actor {
-    const [c, r] = find('P');
+    const [c, r] = find('P', this.map);
     return { c, r, dir: 'left', p: 0, moving: false };
   }
 
@@ -206,7 +212,7 @@ export class MazeGame extends BaseGame {
   private resetActors(): void {
     this.player = this.spawnPlayer();
     this.queued = null;
-    const [hc, hr] = find('G');
+    const [hc, hr] = find('G', this.map);
     const starts: [number, number][] = [
       [7, 5],
       [hc + 1, hr],
@@ -240,7 +246,7 @@ export class MazeGame extends BaseGame {
     let bestD = Infinity;
     for (const d of DIRS) {
       const [dx, dy] = STEP[d];
-      if (!open(this.player.c + dx, this.player.r + dy)) continue;
+      if (!open(this.player.c + dx, this.player.r + dy, false, this.map)) continue;
       const nc = this.player.c + dx;
       const nr = this.player.r + dy;
       for (const k of this.dots) {
@@ -294,7 +300,7 @@ export class MazeGame extends BaseGame {
 
   private canGo(a: Actor, d: Dir, ghost: boolean): boolean {
     const [dx, dy] = STEP[d];
-    return open(a.c + dx, a.r + dy, ghost);
+    return open(a.c + dx, a.r + dy, ghost, this.map);
   }
 
   private wrap(c: number): number {
@@ -402,7 +408,7 @@ export class MazeGame extends BaseGame {
     );
     this.audio.play('reward');
     // Back to the house to wait before coming out again.
-    const [hc, hr] = find('G');
+    const [hc, hr] = find('G', this.map);
     Object.assign(g, { c: hc + 1, r: hr, p: 0, dir: 'up', out: false, wait: HOME_WAIT, moving: true });
   }
 
@@ -444,6 +450,8 @@ export class MazeGame extends BaseGame {
 
   private nextLevel(): void {
     this.level++;
+    this.reach(this.level);
+    this.map = mazeFor(this.level).rows;
     this.fillDots();
     this.frightT = this.hasBoost('head-start') ? HEAD_START_POWER : 0;
     this.resetActors();
@@ -451,14 +459,16 @@ export class MazeGame extends BaseGame {
 
   private drawWalls(b: { x: number; y: number; cell: number }): void {
     const ctx = this.ctx;
-    const wall = this.skinColor('wall', '#2563eb');
+    const tint = mazeFor(this.level).tint;
+    const own = this.skinColor('wall', '#2563eb');
+    const wall = tint ? mixHex(own, tint, 0.7) : own;
     const s = b.cell;
     ctx.fillStyle = this.skinColor('wallFill', '#0b1a4a');
     ctx.strokeStyle = wall;
     ctx.lineWidth = Math.max(1.5, s * 0.1);
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        const k = cellAt(c, r);
+        const k = cellAt(c, r, this.map);
         const x = b.x + c * s;
         const y = b.y + r * s;
         if (k === '-') {
@@ -471,7 +481,7 @@ export class MazeGame extends BaseGame {
         ctx.fillRect(x, y, s + 0.5, s + 0.5);
         // Outline only the sides that face open floor, so walls read as rounded blocks.
         const edge = (dc: number, dr: number) =>
-          cellAt(c + dc, r + dr) !== '#' && r + dr >= 0 && r + dr < ROWS;
+          cellAt(c + dc, r + dr, this.map) !== '#' && r + dr >= 0 && r + dr < ROWS;
         ctx.beginPath();
         if (edge(0, -1)) {
           ctx.moveTo(x, y + 1);

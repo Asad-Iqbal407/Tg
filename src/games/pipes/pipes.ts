@@ -1,6 +1,7 @@
 import type { Rng } from '../../core/rng';
 import { BaseGame } from '../base';
 import { banner, fillRoundRect, progressBar, roundRectPath, text } from '../draw';
+import { squeeze } from '../pace';
 import { drawStatBar, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
 
@@ -76,9 +77,9 @@ export function connected(tiles: readonly number[], n: number): Set<number> {
   return seen;
 }
 
-/** Grid size on puzzle n: 4, 5, 6, then 7. */
+/** Grid size on puzzle n: 4, 5, 6, then 7, and 8 from puzzle 8. */
 export function sizeFor(level: number): number {
-  return Math.min(7, 3 + level);
+  return level >= 8 ? 8 : Math.min(7, 3 + level);
 }
 
 const DESIGN_W = 600;
@@ -111,7 +112,7 @@ export class PipesGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['puzzles', 'turns']) this.addStat(key, 0);
-    this.startLevel(1);
+    this.startLevel(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -190,6 +191,7 @@ export class PipesGame extends BaseGame {
 
   private startLevel(level: number): void {
     this.level = level;
+    this.reach(level);
     this.n = sizeFor(level);
     const solved = makeTree(this.rng, this.n);
     // Scramble: turn every tile a random number of quarter turns, and make sure the puzzle does not start solved.
@@ -214,7 +216,7 @@ export class PipesGame extends BaseGame {
     this.turning = Array<number>(this.n * this.n).fill(0);
     this.flowing = connected(this.tiles, this.n);
     this.turns = 0;
-    this.levelTime = 20 + this.n * this.n * 2.5;
+    this.levelTime = Math.round((20 + this.n * this.n * 2.5) * squeeze(level, 4));
     this.timeLeft = this.levelTime;
     this.cursor = 0;
     this.bannerT = 1.3;

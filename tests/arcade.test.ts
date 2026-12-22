@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArcadeEvent } from '../src/meta/arcade';
+import { MEDAL_REWARD } from '../src/meta/medals';
 import { makeArcade } from './helpers';
 
 const result = (score: number, coins: number, stats: Record<string, number> = {}, durationSec = 60) => ({
@@ -42,7 +43,9 @@ describe('ArcadeService runs', () => {
     expect(ach).toEqual(expect.arrayContaining(['first-run', 'runner-1k']));
     const achCoins = s.achievements.reduce((n, a) => n + a.reward.coins, 0);
     const levelCoins = s.levelUps.reduce((n, l) => n + l.coins, 0);
-    expect(p.coins).toBe(coinsBefore + s.rewards.coins + achCoins + levelCoins);
+    const medalCoins = s.medals.reduce((n, m) => n + MEDAL_REWARD[m].coins, 0);
+    expect(s.medals).toEqual(['bronze']);
+    expect(p.coins).toBe(coinsBefore + s.rewards.coins + achCoins + levelCoins + medalCoins);
     expect(events.some((e) => e.type === 'achievement')).toBe(true);
   });
 

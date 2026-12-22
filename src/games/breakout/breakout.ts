@@ -103,7 +103,7 @@ export class BreakoutGame extends BaseGame {
   private balls: Ball[] = [];
   private drops: Drop[] = [];
   private paddleX: number;
-  private level = 1;
+  private level = this.firstStage;
   private lives = START_LIVES;
   /** True while the ball waits on the paddle for a launch. */
   private stuck = true;
@@ -257,6 +257,7 @@ export class BreakoutGame extends BaseGame {
   }
 
   private startLevel(): void {
+    this.reach(this.level);
     this.bricks = buildLevel(this.level);
     this.drops = [];
     this.resetBall();

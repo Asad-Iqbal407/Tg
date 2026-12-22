@@ -509,15 +509,15 @@ describe('line clears and scoring', () => {
 describe('stats', () => {
   it('reports lines, tetrises, pieces and level with their exact meanings', () => {
     const { game, input } = start(7);
-    expect(statsOf(game)).toEqual({ lines: 0, tetrises: 0, pieces: 0, level: 1 });
+    expect(statsOf(game)).toEqual({ lines: 0, tetrises: 0, pieces: 0, level: 1, stage: 1 });
     setStack(game, ['....######']);
     setActive(game, 'I', 0, 0, 20);
     tap(game, input, 'primary');
-    expect(statsOf(game)).toEqual({ lines: 1, tetrises: 0, pieces: 1, level: 1 });
+    expect(statsOf(game)).toEqual({ lines: 1, tetrises: 0, pieces: 1, level: 1, stage: 1 });
     setStack(game, ['#########.', '#########.', '#########.', '#########.']);
     setActive(game, 'I', 1, 7, 18);
     tap(game, input, 'primary');
-    expect(statsOf(game)).toEqual({ lines: 5, tetrises: 1, pieces: 2, level: 1 });
+    expect(statsOf(game)).toEqual({ lines: 5, tetrises: 1, pieces: 2, level: 1, stage: 1 });
   });
 
   it('counts the level from the Power Start boost', () => {

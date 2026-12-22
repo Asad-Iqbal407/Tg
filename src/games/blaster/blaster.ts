@@ -97,7 +97,7 @@ export class BlasterGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.lives = LIVES + (this.hasBoost('shield') ? 1 : 0);
     for (const key of ['rocks', 'waves']) this.addStat(key, 0);
-    this.startWave(1);
+    this.startWave(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -163,6 +163,7 @@ export class BlasterGame extends BaseGame {
 
   private startWave(n: number): void {
     this.wave = n;
+    this.reach(n);
     this.toSpawn = waveRocks(n).count;
     this.spawnT = 0.5;
   }

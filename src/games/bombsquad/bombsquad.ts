@@ -183,8 +183,8 @@ export class BombSquadGame extends BaseGame {
       ammo: 0,
       ammoMax: 1,
       speedUps: 0,
-      blastUps: 0,
-      bombUps: 0,
+      blastUps: this.catchUp(),
+      bombUps: this.catchUp(),
       shielded: this.hasBoost('shield'),
       invuln: 0,
       respawn: 0,
@@ -199,13 +199,18 @@ export class BombSquadGame extends BaseGame {
       rng: this.rng,
       dropBomb: (tx, ty) => this.botDropBomb(tx, ty),
     };
-    this.startWave(1);
+    this.startWave(this.firstStage);
   }
 
   override getResult(): GameResult {
-    // Coins are the sum of kills, a quarter of the crates and the wave bonus (2 per wave reached).
-    this.coins = this.kills + Math.floor(this.blocks / 4) + 2 * this.wave;
+    // Coins are the sum of kills, a quarter of the crates and the wave bonus (2 per wave played).
+    this.coins = this.kills + Math.floor(this.blocks / 4) + 2 * (this.wave - this.firstStage + 1);
     return super.getResult();
+  }
+
+  /** A run that begins at a later wave starts with some of the power-ups its earlier waves would have given. */
+  private catchUp(): number {
+    return Math.min(2, Math.floor((this.firstStage - 1) / 2));
   }
 
   render(): void {
@@ -920,6 +925,7 @@ export class BombSquadGame extends BaseGame {
   private startWave(n: number): void {
     this.wave = n;
     this.maxStat('wave', n);
+    this.reach(n);
     this.waveAge = 0;
     this.clearTimer = -1;
     const walkers = Math.min(9, 2 + n);

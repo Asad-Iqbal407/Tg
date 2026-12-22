@@ -36,8 +36,10 @@ interface Falling {
 export class FourGame extends BaseGame {
   private readonly u: number;
   private grid: Grid = emptyGrid();
-  private level = 1;
+  private level = this.firstStage;
   private phase: Phase = 'player';
+  /** Whose disc the player at the screen drops next: always 1, except between two players. */
+  private turn: 1 | 2 = 1;
   private falling: Falling | null = null;
   private thinkT = 0;
   private resultT = 0;
@@ -56,6 +58,8 @@ export class FourGame extends BaseGame {
     this.shield = this.hasBoost('shield');
     this.easyFirst = this.hasBoost('head-start');
     for (const key of ['wins', 'draws']) this.addStat(key, 0);
+    if (!this.versus) this.reach(this.level);
+    else if (this.versus.round % 2 === 1) this.turn = 2;
     if (services.preview) this.previewGrid();
   }
 
@@ -112,12 +116,38 @@ export class FourGame extends BaseGame {
       ctx.stroke();
     }
     if (this.phase === 'player' && !this.services.preview) {
-      this.drawDisc(b.x + (this.cursor + 0.5) * b.cell, b.y - b.cell * 0.55, b.cell * 0.36, 1);
+      this.drawDisc(b.x + (this.cursor + 0.5) * b.cell, b.y - b.cell * 0.55, b.cell * 0.36, this.turn);
     }
     this.particles.render(ctx);
     this.texts.render(ctx);
     ctx.restore();
     if (this.services.preview) return;
+    if (this.versus) this.renderVersus(b);
+    else this.renderRun(b);
+  }
+
+  /** Between two players: whose turn it is, then who won. */
+  private renderVersus(b: { y: number; cell: number }): void {
+    const ctx = this.ctx;
+    const playing = this.falling?.who ?? (this.phase === 'player' ? this.turn : 0);
+    drawStatBar(ctx, this.W, this.insets.top, this.u, [
+      ['PLAYER 1', playing === 1 ? 'YOUR TURN' : '—'],
+      ['PLAYER 2', playing === 2 ? 'YOUR TURN' : '—'],
+    ]);
+    if (this.phase === 'player') {
+      text(ctx, `Player ${this.turn}: tap a column`, this.W / 2, b.y + b.cell * ROWS + 40 * this.u, {
+        size: Math.round(22 * this.u),
+        align: 'center',
+        color: this.turn === 1 ? this.skinColor('player', '#ef4444') : this.skinColor('cpu', '#facc15'),
+      });
+    }
+    if (this.phase !== 'result' || !this.result) return;
+    const title = this.result === 'draw' ? 'DRAW' : `PLAYER ${this.result === 'win' ? 1 : 2} WINS!`;
+    banner(ctx, this.W, this.H, title, '', 1 - this.resultT / RESULT_SEC, '#86efac');
+  }
+
+  private renderRun(b: { y: number; cell: number }): void {
+    const ctx = this.ctx;
     drawStatBar(ctx, this.W, this.insets.top, this.u, [
       ['SCORE', Math.floor(this.score).toLocaleString('en-US')],
       ['LEVEL', String(this.level)],
@@ -177,13 +207,13 @@ export class FourGame extends BaseGame {
     if (this.input.wasPressed('right')) this.cursor = Math.min(COLS - 1, this.cursor + 1);
     const tapped = p.pressed && p.x >= b.x && p.x <= b.x + b.cell * COLS;
     if (tapped || this.input.wasPressed('primary') || this.input.wasPressed('down'))
-      this.drop(this.cursor, 1);
+      this.drop(this.cursor, this.turn);
   }
 
   private drop(col: number, who: number): void {
     const row = landingRow(this.grid, col);
     if (row < 0) {
-      if (who === 1) this.audio.play('bump', { volume: 0.4 });
+      if (who === this.turn) this.audio.play('bump', { volume: 0.4 });
       return;
     }
     if (who === 1) this.moves++;
@@ -208,6 +238,9 @@ export class FourGame extends BaseGame {
       this.finish(f.who === 1 ? 'win' : 'loss');
     } else if (full(this.grid)) {
       this.finish('draw');
+    } else if (this.versus) {
+      this.turn = f.who === 1 ? 2 : 1;
+      this.phase = 'player';
     } else if (f.who === 1) {
       this.phase = 'cpu';
       this.thinkT = CPU_THINK_SEC;
@@ -228,6 +261,11 @@ export class FourGame extends BaseGame {
     this.resultT = RESULT_SEC;
     this.easyFirst = false;
     const b = this.layout();
+    if (this.versus) {
+      this.audio.play(result === 'draw' ? 'select' : 'win');
+      if (result !== 'draw') this.cheer(b);
+      return;
+    }
     if (result === 'win') {
       const points = WIN_POINTS * this.level + Math.max(0, 21 - this.moves) * QUICK_POINTS;
       this.score += points;
@@ -235,15 +273,7 @@ export class FourGame extends BaseGame {
       this.addStat('wins');
       this.audio.play('win');
       this.texts.add(this.W / 2, b.y - 20 * this.u, `+${points}`, '#fde047', 28 * this.u, 1.4);
-      this.particles.emit({
-        x: this.W / 2,
-        y: b.y + b.cell * 3,
-        count: 40,
-        speed: 300 * this.u,
-        life: 1,
-        size: 4,
-        colors: ['#ef4444', '#fde047', '#ffffff'],
-      });
+      this.cheer(b);
     } else if (result === 'draw') {
       this.score += DRAW_POINTS;
       this.addStat('draws');
@@ -254,8 +284,26 @@ export class FourGame extends BaseGame {
     }
   }
 
+  private cheer(b: { y: number; cell: number }): void {
+    this.particles.emit({
+      x: this.W / 2,
+      y: b.y + b.cell * 3,
+      count: 40,
+      speed: 300 * this.u,
+      life: 1,
+      size: 4,
+      colors: ['#ef4444', '#fde047', '#ffffff'],
+    });
+  }
+
   /** After a result: a win moves up a level, a draw replays it, a loss ends the run (the shield forgives one). */
   private nextGame(): void {
+    if (this.versus) {
+      const winner = this.result === 'win' ? 1 : this.result === 'loss' ? 2 : 0;
+      const discs = this.grid.flat().filter((v) => v === winner).length;
+      this.endMatch(winner, winner === 0 ? 'The board is full' : `Four in a row in ${discs} moves`);
+      return;
+    }
     if (this.result === 'loss') {
       if (!this.shield) {
         this.endGame(0.3, false);
@@ -265,7 +313,7 @@ export class FourGame extends BaseGame {
       this.texts.add(this.W / 2, this.H * 0.4, 'SHIELD: TRY AGAIN', '#67e8f9', 26 * this.u, 1.4);
       this.audio.play('powerup');
     }
-    if (this.result === 'win') this.level++;
+    if (this.result === 'win') this.reach(++this.level);
     this.grid = emptyGrid();
     this.line = null;
     this.result = null;

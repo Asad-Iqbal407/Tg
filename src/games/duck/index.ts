@@ -28,6 +28,7 @@ export const duckGame: GameDefinition = {
   ],
   touchHint: 'Tap the scene to shoot at that spot.',
   touchButtons: [],
+  stageName: 'Round',
   scorePerCoin: 4000,
   scorePerXp: 650,
   music: { bpm: 112, root: 55, scale: 'pentatonic', progression: [0, 3, 1, 4], seed: 33, lead: 'triangle' },

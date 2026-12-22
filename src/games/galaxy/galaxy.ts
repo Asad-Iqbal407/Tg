@@ -100,6 +100,19 @@ const BOSS_HIT: readonly { x: number; y: number; r: number }[] = [
   { x: 70, y: -6, r: 36 },
   { x: 0, y: 30, r: 26 },
 ];
+const HIVE_HIT: typeof BOSS_HIT = [
+  { x: 0, y: -8, r: 52 },
+  { x: -60, y: -4, r: 38 },
+  { x: 60, y: -4, r: 38 },
+  { x: 0, y: 34, r: 22 },
+];
+const REAPER_HIT: typeof BOSS_HIT = [
+  { x: 0, y: 0, r: 40 },
+  { x: -48, y: -18, r: 26 },
+  { x: 48, y: -18, r: 26 },
+  { x: -84, y: 2, r: 20 },
+  { x: 84, y: 2, r: 20 },
+];
 
 const BOSS_HULL: readonly Point[] = [
   [-110, -10],
@@ -111,6 +124,98 @@ const BOSS_HULL: readonly Point[] = [
   [-30, 46],
   [-80, 30],
 ];
+const HIVE_HULL: readonly Point[] = [
+  [-98, -4],
+  [-76, -42],
+  [-30, -56],
+  [30, -56],
+  [76, -42],
+  [98, -4],
+  [72, 30],
+  [44, 22],
+  [22, 54],
+  [-22, 54],
+  [-44, 22],
+  [-72, 30],
+];
+const REAPER_HULL: readonly Point[] = [
+  [0, 52],
+  [22, 10],
+  [58, 4],
+  [104, 34],
+  [92, -14],
+  [48, -44],
+  [16, -34],
+  [0, -50],
+  [-16, -34],
+  [-48, -44],
+  [-92, -14],
+  [-104, 34],
+  [-58, 4],
+  [-22, 10],
+];
+
+type Volley = 'spiral' | 'burst' | 'cannons' | 'brood' | 'ring' | 'curtain' | 'sweep';
+type Pattern = 0 | 1 | 2;
+
+interface BossType {
+  name: string;
+  hull: readonly Point[];
+  hit: typeof BOSS_HIT;
+  /** Hull colours, calm and enraged, and the edge light. */
+  body: string;
+  rage: string;
+  edge: string;
+  core: string;
+  /** The three volleys it cycles through. */
+  volleys: readonly [Volley, Volley, Volley];
+  /** How fast it sways from side to side. */
+  sway: number;
+}
+
+/** The bosses, in the order they turn up: one every fifth wave, round and round. */
+const BOSSES: readonly BossType[] = [
+  {
+    name: 'Mothership',
+    hull: BOSS_HULL,
+    hit: BOSS_HIT,
+    body: '#3b1f5c',
+    rage: '#5a1b4a',
+    edge: '#b06bff',
+    core: '#ff4dd2',
+    volleys: ['spiral', 'burst', 'cannons'],
+    sway: 1,
+  },
+  {
+    name: 'Hive Carrier',
+    hull: HIVE_HULL,
+    hit: HIVE_HIT,
+    body: '#1f4a2c',
+    rage: '#5a4a12',
+    edge: '#7ee787',
+    core: '#ffd23f',
+    volleys: ['brood', 'ring', 'burst'],
+    sway: 0.8,
+  },
+  {
+    name: 'Storm Reaper',
+    hull: REAPER_HULL,
+    hit: REAPER_HIT,
+    body: '#17375e',
+    rage: '#5e1a2c',
+    edge: '#67e8f9',
+    core: '#67e8f9',
+    volleys: ['curtain', 'sweep', 'spiral'],
+    sway: 1.35,
+  },
+];
+/** A curtain is a row of shots this far apart, with one gap this wide on either side of its middle. */
+const CURTAIN_STEP = 34;
+const CURTAIN_GAP = 84;
+/** Half the opening in a ring of shots, in radians. */
+const RING_GAP = 0.3;
+/** A Hive Carrier holds its brood while this many of its scouts are still about. */
+const BROOD_MAX = 6;
 const SCOUT_HULL: readonly Point[] = [
   [0, 18],
   [14, -10],
@@ -286,7 +391,7 @@ export class GalaxyGame extends BaseGame {
   private fireT = 0;
   private overdriveT = 0;
   private overdriveMax = 1;
-  private wave = 0;
+  private wave = this.firstStage - 1;
   private waveQueue: (() => void)[] = [];
   private spawnT = 0;
   private waveBannerT = 0;
@@ -306,7 +411,9 @@ export class GalaxyGame extends BaseGame {
   private scroll = 0;
   private readonly speedMul: number;
   private boss: Enemy | null = null;
-  /** Hull scale for the Mothership: 1 on the narrowest layout, up to 1.33 on the widest. */
+  /** Which boss `boss` is. */
+  private bossType: BossType = BOSSES[0] as BossType;
+  /** Hull scale for the bosses: 1 on the narrowest layout, up to 1.33 on the widest. */
   private readonly bossScale: number;
   /** This skin's hull, in hull units, and its full width and lowest point (for the sizing and clamps). */
   private readonly hull: readonly Point[];
@@ -324,7 +431,13 @@ export class GalaxyGame extends BaseGame {
     this.startLives = this.skinParam('lives', 3);
     this.lives = this.startLives;
     this.speedMul = this.skinParam('speed', 1);
-    this.weapon = clamp(this.skinParam('weapon', 1) + (this.hasBoost('head-start') ? 2 : 0), 1, MAX_WEAPON);
+    // A run that begins at a later wave has a weapon to match, as if the earlier waves had been played.
+    const catchUp = Math.min(2, Math.floor((this.firstStage - 1) / 3));
+    this.weapon = clamp(
+      this.skinParam('weapon', 1) + catchUp + (this.hasBoost('head-start') ? 2 : 0),
+      1,
+      MAX_WEAPON,
+    );
     this.shield = this.hasBoost('shield');
     this.bossScale = clamp(this.W / 540, 1, 1.33);
     this.hull = shipHull(this.skinParam('style', 0));
@@ -462,7 +575,7 @@ export class GalaxyGame extends BaseGame {
       return dx * dx + dy * dy < rr * rr;
     }
     const s = this.bossScale;
-    for (const c of BOSS_HIT) {
+    for (const c of this.bossType.hit) {
       const dx = e.x + c.x * s - x;
       const dy = e.y + c.y * s - y;
       const rr = c.r * s + rad;
@@ -477,6 +590,7 @@ export class GalaxyGame extends BaseGame {
     this.wave++;
     this.waveBannerT = 0;
     this.maxStat('wave', this.wave);
+    this.reach(this.wave);
     const w = this.wave;
     this.spawnT = 0.35;
     if (w % 5 === 0) {
@@ -599,7 +713,13 @@ export class GalaxyGame extends BaseGame {
     }
   }
 
+  /** The boss of a wave (every fifth): they take turns. */
+  private bossOf(wave: number): BossType {
+    return BOSSES[Math.max(0, Math.floor(wave / 5) - 1) % BOSSES.length] as BossType;
+  }
+
   private spawnBoss(): void {
+    this.bossType = this.bossOf(this.wave);
     const e = this.makeEnemy('boss', 'boss', this.W / 2, -120);
     e.targetY = 170 * this.band();
     this.boss = e;
@@ -914,7 +1034,7 @@ export class GalaxyGame extends BaseGame {
     }
     const s = this.bossScale;
     // The sway runs on an accumulated phase, so a rage change alters its speed, never its position.
-    e.phase += dt * (0.5 + e.rage * 0.15);
+    e.phase += dt * (0.5 + e.rage * 0.15) * this.bossType.sway;
     e.x = this.W / 2 + Math.sin(e.phase) * (this.W / 2 - 110 * s);
     e.y = e.targetY + Math.sin(e.t * 1.3) * 20;
     if (this.dead) return;
@@ -928,19 +1048,77 @@ export class GalaxyGame extends BaseGame {
     // Every volley is telegraphed for WIND_UP seconds before it leaves the hull.
     e.pattern = Math.floor(e.t / 4) % 3;
     e.windT = WIND_UP;
+    this.aimGap(e);
     this.audio.play('select', { volume: 0.5, pitch: 0.5 });
+  }
+
+  private volleyOf(e: Enemy): Volley {
+    return this.bossType.volleys[e.pattern as Pattern];
+  }
+
+  /**
+   * A ring or a curtain leaves one opening, chosen as the volley winds up so the warning can show it. It is to one side
+   * of the ship, near enough to reach. Rings keep its angle in `dirX`, curtains its position across the field.
+   */
+  private aimGap(e: Enemy): void {
+    const volley = this.volleyOf(e);
+    if (volley !== 'ring' && volley !== 'curtain') return;
+    const side = this.rng.chance(0.5) ? 1 : -1;
+    if (volley === 'ring') {
+      const at = Math.atan2(this.shipY - e.y, this.shipX - e.x);
+      e.dirX = at + side * this.rng.range(0.2, 0.4);
+      return;
+    }
+    const lo = CURTAIN_GAP + 20;
+    const hi = this.W - CURTAIN_GAP - 20;
+    const off = side * this.rng.range(70, 170);
+    const x = this.shipX + off;
+    e.dirX = clamp(x < lo || x > hi ? this.shipX - off : x, lo, hi);
   }
 
   private bossVolley(e: Enemy): void {
     const s = this.bossScale;
     const rage = e.rage;
-    if (e.pattern === 0) {
+    const volley = this.volleyOf(e);
+    if (volley === 'brood') {
+      const scouts = this.enemies.filter((o) => o.alive && o.kind === 'scout').length;
+      const n = Math.min(2 + rage, BROOD_MAX - scouts);
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const scout = this.makeEnemy('scout', 'sine', e.x + side * (50 + 26 * Math.floor(i / 2)) * s, e.y);
+        scout.vy = 150 + this.level() * 3;
+        scout.phase = i * 0.9;
+        // It weaves out from the bay it left.
+        scout.x0 -= Math.sin(scout.phase) * 100;
+      }
+      e.fireT = 1.7 - rage * 0.2;
+    } else if (volley === 'ring') {
+      const n = 26 + rage * 4;
+      for (let i = 0; i < n; i++) {
+        const a = e.dirX + (i * TAU) / n;
+        // The opening runs RING_GAP either side of `dirX`.
+        if (Math.min((i * TAU) / n, TAU - (i * TAU) / n) < RING_GAP) continue;
+        this.enemyShot(e.x, e.y, a, 175 + rage * 20, '#ffd23f');
+      }
+      e.fireT = 1.2 - rage * 0.15;
+    } else if (volley === 'curtain') {
+      for (let x = CURTAIN_STEP / 2; x < this.W; x += CURTAIN_STEP)
+        if (Math.abs(x - e.dirX) > CURTAIN_GAP)
+          this.enemyShot(x, e.y + 50 * s, Math.PI / 2, 185 + rage * 22, '#67e8f9');
+      e.fireT = 1.5 - rage * 0.2;
+    } else if (volley === 'sweep') {
+      const n = 7 + rage * 2;
+      const lean = Math.sin(e.t * 2.3) * 0.35;
+      for (let i = 0; i < n; i++)
+        this.enemyShot(e.x, e.y + 40 * s, Math.PI / 2 + lean + (i / (n - 1) - 0.5) * 1.9, 230, BULLET_ORANGE);
+      e.fireT = 0.75 - rage * 0.1;
+    } else if (volley === 'spiral') {
       // Rotating spiral
       const n = 10 + rage * 4;
       for (let i = 0; i < n; i++)
         this.enemyShot(e.x, e.y + 30 * s, e.t * 1.7 + (i * TAU) / n, 180 + rage * 30, BULLET_MAGENTA);
       e.fireT = 0.55 - rage * 0.1;
-    } else if (e.pattern === 1) {
+    } else if (volley === 'burst') {
       // Aimed burst
       const a = Math.atan2(this.shipY - e.y, this.shipX - e.x);
       for (let k = -2; k <= 2; k++)
@@ -1425,18 +1603,19 @@ export class GalaxyGame extends BaseGame {
     const s = this.bossScale;
     const enraged = e.rage >= 2;
     const hot = e.hitT > 0 || (e.flashT > 0 && Math.floor(this.time * 20) % 2 === 0);
-    const hull = enraged ? '#5a1b4a' : '#3b1f5c';
+    const type = this.bossType;
+    const hull = enraged ? type.rage : type.body;
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.scale(s, s);
     if (e.windT > 0) this.drawBossWarning(e);
     ctx.globalAlpha = 0.25;
-    ctx.fillStyle = enraged ? BULLET_RED : '#b06bff';
+    ctx.fillStyle = enraged ? BULLET_RED : type.edge;
     ctx.beginPath();
     ctx.arc(0, 0, 130, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-    paintPolygon(ctx, BOSS_HULL, hot ? shade(hull, 0.45) : hull, '#b06bff', 3);
+    paintPolygon(ctx, type.hull, hot ? shade(hull, 0.45) : hull, type.edge, 3);
     if (e.rage >= 1) {
       // Hull cracks open at 66% and 33% HP
       ctx.strokeStyle = OUTLINE;
@@ -1458,16 +1637,47 @@ export class GalaxyGame extends BaseGame {
       }
       ctx.stroke();
     }
-    for (const side of [-1, 1]) {
-      fillRoundRect(ctx, side * 60 - 10, 16, 20, 30, 5, '#22163a');
-      const lit = e.windT > 0 && e.pattern === 2;
-      ctx.fillStyle = lit ? BULLET_YELLOW : '#4dd9ff';
-      ctx.beginPath();
-      ctx.arc(side * 60, 44, lit ? 8 : 5, 0, TAU);
-      ctx.fill();
+    const winding = e.windT > 0 ? this.volleyOf(e) : null;
+    if (type.name === 'Hive Carrier') {
+      // Launch bays, lit while a brood is on its way out.
+      for (const [x, y] of [
+        [-62, -14],
+        [-34, -34],
+        [34, -34],
+        [62, -14],
+      ] as const) {
+        ctx.fillStyle = winding === 'brood' ? '#ffd23f' : shade(hull, -0.45);
+        ctx.beginPath();
+        ctx.arc(x, y, 11, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = type.edge;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else if (type.name === 'Storm Reaper') {
+      // Blade edges, brighter as a volley charges.
+      ctx.strokeStyle = winding ? '#ffffff' : type.edge;
+      ctx.lineWidth = winding ? 5 : 3;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 34, -26);
+        ctx.lineTo(side * 78, -8);
+        ctx.lineTo(side * 92, 18);
+        ctx.stroke();
+      }
+    } else {
+      for (const side of [-1, 1]) {
+        fillRoundRect(ctx, side * 60 - 10, 16, 20, 30, 5, '#22163a');
+        const lit = winding === 'cannons';
+        ctx.fillStyle = lit ? BULLET_YELLOW : '#4dd9ff';
+        ctx.beginPath();
+        ctx.arc(side * 60, 44, lit ? 8 : 5, 0, TAU);
+        ctx.fill();
+      }
     }
     const pulse = Math.sin(this.time * (enraged ? 9 : 5));
-    ctx.fillStyle = enraged ? BULLET_RED : BULLET_MAGENTA;
+    ctx.fillStyle = enraged ? BULLET_RED : type.core;
     ctx.beginPath();
     ctx.arc(0, 0, 30 + pulse * 4, 0, TAU);
     ctx.fill();
@@ -1485,13 +1695,46 @@ export class GalaxyGame extends BaseGame {
     const p = 1 - e.windT / WIND_UP;
     ctx.save();
     ctx.globalAlpha = 0.3 + 0.6 * p;
-    if (e.pattern === 0) {
+    const volley = this.volleyOf(e);
+    if (volley === 'ring') {
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 90 + 50 * p, e.dirX + RING_GAP, e.dirX + TAU - RING_GAP);
+      ctx.stroke();
+    } else if (volley === 'curtain') {
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 12]);
+      const gap = (e.dirX - e.x) / s;
+      ctx.beginPath();
+      ctx.moveTo(-e.x / s, 50);
+      ctx.lineTo(gap - CURTAIN_GAP / s, 50);
+      ctx.moveTo(gap + CURTAIN_GAP / s, 50);
+      ctx.lineTo((this.W - e.x) / s, 50);
+      ctx.stroke();
+    } else if (volley === 'brood') {
+      ctx.strokeStyle = '#7ee787';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 118 - 20 * p, 0, TAU);
+      ctx.stroke();
+    } else if (volley === 'sweep') {
+      ctx.fillStyle = BULLET_ORANGE;
+      ctx.globalAlpha *= 0.25;
+      const lean = Math.sin((e.t + e.windT) * 2.3) * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(0, 40);
+      ctx.arc(0, 40, 110 + 60 * p, Math.PI / 2 + lean - 0.95, Math.PI / 2 + lean + 0.95);
+      ctx.closePath();
+      ctx.fill();
+    } else if (volley === 'spiral') {
       ctx.strokeStyle = BULLET_MAGENTA;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 30, 40 + 60 * p, 0, TAU);
       ctx.stroke();
-    } else if (e.pattern === 1) {
+    } else if (volley === 'burst') {
       ctx.strokeStyle = BULLET_ORANGE;
       ctx.lineWidth = 2;
       ctx.setLineDash([10, 10]);
@@ -1549,13 +1792,14 @@ export class GalaxyGame extends BaseGame {
     hudPill(ctx, coinX, 12 + top, W - 12 - right - coinX, 40 * k);
     drawCoin(ctx, coinX + 24 * k, 12 + top + 20 * k, 11 * k);
     text(ctx, `${this.coins}`, coinX + 42 * k, 12 + top + 21 * k, { size: 20 * k });
-    if (this.chain >= 2) this.drawChain(12 + left, 12 + top + 48 * k, k);
+    // The boss's health runs right under the score, clear of its hull; the chain moves down to make room.
+    if (this.chain >= 2) this.drawChain(12 + left, 12 + top + (this.boss ? 64 : 48) * k, k);
 
     if (this.boss) {
       progressBar(
         ctx,
         12 + left,
-        12 + top + 84 * k,
+        12 + top + 48 * k,
         W - 24 - left - right,
         10 * k,
         this.boss.hp / this.boss.maxHp,
@@ -1629,7 +1873,7 @@ export class GalaxyGame extends BaseGame {
         W / m,
         this.H / m,
         isBoss ? 'WARNING!' : `WAVE ${this.wave}`,
-        isBoss ? 'Mothership approaching' : 'Get ready',
+        isBoss ? `${this.bossOf(this.wave).name} approaching` : 'Get ready',
         this.waveBannerT / 2.2,
         isBoss ? '#ff4d6d' : '#4dd9ff',
       );

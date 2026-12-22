@@ -1,8 +1,10 @@
 import type { BoostId, GameDefinition } from '../games/types';
 import { BOOSTS, getSkin, skinsFor, toSkinData } from '../meta/catalog';
 import { CHALLENGE_COINS, CHALLENGE_XP } from '../meta/challenge';
+import { MEDAL_NAME, MEDAL_REWARD, medalCount, MEDALS, MEDAL_SCORES } from '../meta/medals';
+import { reachedStage } from '../meta/stages';
 import type { App } from './app';
-import { duration, fmt, h } from './dom';
+import { compact, duration, fmt, h, isTouchDevice } from './dom';
 import { icon } from './icons';
 import { Modal } from './overlay';
 import { drawGamePreview, drawSkinPreview, schedulePreview } from './previews';
@@ -109,6 +111,64 @@ export function openLobby(app: App, def: GameDefinition): void {
   };
   renderBoosts();
 
+  // Which stage to begin at: any the player has stood on.
+  let stage = 1;
+  const stageName = def.stageName;
+  const reached = reachedStage(profile(), def);
+  const stageRow = h('div', {
+    class: 'stage-row',
+    attrs: { role: 'radiogroup', 'aria-label': `Choose where to start` },
+  });
+  const stageNote = h('p', { class: 'muted small' });
+  const renderStages = () => {
+    if (!stageName) return;
+    const chips: HTMLElement[] = [];
+    for (let n = 1; n <= reached; n++) {
+      chips.push(
+        h('button', {
+          class: `stage-chip ${n === stage ? 'is-on' : ''}`,
+          text: String(n),
+          attrs: {
+            type: 'button',
+            role: 'radio',
+            'aria-checked': n === stage ? 'true' : 'false',
+            'aria-label': `${stageName} ${n}`,
+          },
+          on: {
+            click: () => {
+              stage = n;
+              app.sfx('click');
+              const at = stageRow.scrollLeft;
+              renderStages();
+              stageRow.scrollLeft = at;
+              stageRow.querySelector<HTMLElement>('.is-on')?.focus({ preventScroll: true });
+            },
+          },
+        }),
+      );
+    }
+    if (reached < (def.stageMax ?? Infinity))
+      chips.push(
+        h(
+          'span',
+          {
+            class: 'stage-chip is-locked',
+            attrs: { title: `Reach ${stageName} ${reached + 1} to unlock it` },
+          },
+          icon('lock'),
+        ),
+      );
+    stageRow.replaceChildren(...chips);
+    stageNote.textContent =
+      reached === 1
+        ? `Reach ${stageName} 2 and you can start from it next time.`
+        : stage === 1
+          ? 'From the start: high scores and medals count.'
+          : `From ${stageName} ${stage}: earns coins and XP. High scores and medals only count from the start.`;
+    playLabel.textContent = stage === 1 ? 'Play' : `Play from ${stageName} ${stage}`;
+  };
+  const playLabel = h('span', { text: 'Play' });
+
   const play = h(
     'button',
     {
@@ -118,13 +178,67 @@ export function openLobby(app: App, def: GameDefinition): void {
         click: () => {
           app.sfx('select');
           modal.close();
-          app.launch(def.id, [...selected]);
+          app.launch(def.id, [...selected], { stage });
         },
       },
     },
     icon('play'),
-    'Play',
+    playLabel,
   );
+  renderStages();
+
+  const held = medalCount(def.id, rec.best);
+  const medals = h(
+    'ol',
+    { class: 'medal-row' },
+    ...MEDALS.map((m, i) =>
+      h(
+        'li',
+        {
+          class: `medal-goal medal--${m} ${i < held ? 'is-won' : ''}`,
+          attrs: {
+            title: `${MEDAL_NAME[m]}: ${fmt(MEDAL_SCORES[def.id][i] ?? 0)} points, +${MEDAL_REWARD[m].coins} coins${MEDAL_REWARD[m].gems ? ` and +${MEDAL_REWARD[m].gems} gems` : ''}`,
+          },
+        },
+        icon('medal'),
+        h('span', { class: 'medal-goal__score', text: compact(MEDAL_SCORES[def.id][i] ?? 0) }),
+        h('span', { class: 'medal-goal__name', text: i < held ? `${MEDAL_NAME[m]} ✓` : MEDAL_NAME[m] }),
+      ),
+    ),
+  );
+
+  const versus = def.versus;
+  const together =
+    versus &&
+    h(
+      'section',
+      { class: 'lobby__section challenge challenge--versus' },
+      h(
+        'div',
+        { class: 'challenge__text' },
+        h('h3', null, icon('users'), 'Two players'),
+        h('p', { class: 'muted small', text: isTouchDevice() ? versus.touch : versus.keys }),
+        h('p', {
+          class: 'muted small',
+          text: `Player 1: ${versus.players[0]}. Player 2: ${versus.players[1]}.`,
+        }),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn--ghost',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              app.sfx('select');
+              modal.close();
+              app.launch(def.id, [], { versus: true });
+            },
+          },
+        },
+        'Play a friend',
+      ),
+    );
 
   const ch = app.arcade.challengeStatus(def.id);
   const daily = h(
@@ -150,7 +264,7 @@ export function openLobby(app: App, def: GameDefinition): void {
           click: () => {
             app.sfx('select');
             modal.close();
-            app.launch(def.id, [...selected], true);
+            app.launch(def.id, [...selected], { challenge: true });
           },
         },
       },
@@ -177,6 +291,11 @@ export function openLobby(app: App, def: GameDefinition): void {
         stat('Plays', fmt(rec.plays)),
         stat('Time played', duration(rec.totalTime)),
       ),
+      stageName
+        ? h('section', { class: 'lobby__section' }, h('h3', { text: 'Start at' }), stageRow, stageNote)
+        : null,
+      h('section', { class: 'lobby__section' }, h('h3', { text: 'Medals' }), medals),
+      together ?? null,
       h(
         'section',
         { class: 'lobby__section' },
@@ -199,6 +318,14 @@ export function openLobby(app: App, def: GameDefinition): void {
       h('div', { class: 'modal__actions modal__actions--sticky' }, play),
     ),
   );
+  showLatest(stageRow);
+}
+
+/** Scrolls the newest stages into view, once the row has been laid out. */
+function showLatest(row: HTMLElement): void {
+  requestAnimationFrame(() => {
+    row.scrollLeft = row.scrollWidth;
+  });
 }
 
 function stat(label: string, value: string): HTMLElement {

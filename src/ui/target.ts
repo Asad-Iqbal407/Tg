@@ -1,3 +1,4 @@
+import { MEDAL_NAME, type MedalGoal } from '../meta/medals';
 import { fmt } from './dom';
 
 export interface TargetLine {
@@ -8,9 +9,20 @@ export interface TargetLine {
 
 /**
  * The line under the title while playing: the score to beat, or the news that it has been beaten. In a Daily
- * Challenge the target is the day's best try at that run, not the all-time best.
+ * Challenge the target is the day's best try at that run, not the all-time best. `goal` is the next medal, if any.
  */
-export function targetLine(score: number, best: number, daily: boolean): TargetLine {
+export function targetLine(
+  score: number,
+  best: number,
+  daily: boolean,
+  goal: MedalGoal | null = null,
+): TargetLine {
+  if (!daily && goal) {
+    const next = `${MEDAL_NAME[goal.medal]} at ${fmt(goal.score)}`;
+    if (best <= 0) return { text: next, beaten: false };
+    if (score > best) return { text: `New best! ${next}`, beaten: true };
+    return { text: `Best ${fmt(best)} · ${next}`, beaten: false };
+  }
   if (best <= 0)
     return { text: daily ? 'Daily Challenge · first try' : 'First run: set a best', beaten: false };
   if (score > best) return { text: daily ? 'New best today!' : 'New best!', beaten: true };

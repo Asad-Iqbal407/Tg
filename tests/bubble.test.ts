@@ -146,7 +146,9 @@ describe('bubble definition', () => {
 
   it('labels every stat the run reports', () => {
     const { game } = fresh(2);
-    expect(Object.keys(game.getResult().stats).sort()).toEqual(Object.keys(bubbleGame.statLabels).sort());
+    // `stage` is for the stage picker; the level label already says the same to the player.
+    const shown = Object.keys(game.getResult().stats).filter((k) => k !== 'stage');
+    expect(shown.sort()).toEqual(Object.keys(bubbleGame.statLabels).sort());
   });
 });
 

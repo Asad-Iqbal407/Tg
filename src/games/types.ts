@@ -137,6 +137,21 @@ export interface GameServices {
   haptic(ms: number): void;
   /** True when rendering a static thumbnail (card art); games may skip HUD and banners. */
   preview?: boolean;
+  /** The stage (level, wave, round...) to begin at: 1 or missing for the start, more to pick up from one reached before. */
+  startStage?: number;
+  /** Set for a friendly match between two people on this device, in games that define `versus`. */
+  versus?: VersusMatch;
+}
+
+export interface VersusMatch {
+  /** Which match of the sitting this is, from 0, so the first turn or serve can alternate. */
+  round: number;
+}
+
+/** How a two-player match ended: the winner (0 for a draw) and the score line. */
+export interface VersusOutcome {
+  winner: 0 | 1 | 2;
+  detail: string;
 }
 
 export interface GameResult {
@@ -157,6 +172,8 @@ export interface GameInstance {
   render(): void;
   isOver(): boolean;
   getResult(): GameResult;
+  /** How a finished two-player match ended; only games that define `versus` have one. */
+  outcome?(): VersusOutcome | null;
   destroy(): void;
 }
 
@@ -201,6 +218,19 @@ export interface GameDefinition {
    * without it count down first, or the player would return to a run that is already moving.
    */
   unhurried?: boolean;
+  /**
+   * The game is made of stages (named "Level", "Wave"...) that a run can begin at, once the player has reached them.
+   * Such a game reads `firstStage` and calls `reach` (see BaseGame) at every stage it begins.
+   */
+  stageName?: string;
+  /** The last stage, for a game that has one. */
+  stageMax?: number;
+  /** Two people can play on this device. The lines say how each of them plays. */
+  versus?: {
+    players: readonly [string, string];
+    touch: string;
+    keys: string;
+  };
   /** Where pointer presses count: only on the canvas (default) or anywhere on the play stage. */
   pointerArea?: 'canvas' | 'stage';
   /** In-game score points converted into one arcade coin. */

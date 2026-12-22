@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the boss tests look inside the game */
 import { describe, expect, it } from 'vitest';
 import { NullAudio } from '../src/core/audio';
 import { chooseLogicalSize, fittedArea } from '../src/core/engine';
@@ -739,5 +740,62 @@ describe('Galaxy War pickups and popups', () => {
     expect(scores).toHaveLength(2);
     const [a, b] = scores as [(typeof scores)[0], (typeof scores)[0]];
     expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(a.size);
+  });
+});
+
+describe('the three bosses', () => {
+  const boss = (wave: number) => {
+    const { game, input } = createGame(gameById('galaxy'), { seed: 4 });
+    const g = game as any;
+    g.wave = wave;
+    g.spawnBoss();
+    return { game, input, g };
+  };
+
+  it('take turns, one every fifth wave', () => {
+    const names = [5, 10, 15, 20, 25].map((w) => boss(w).g.bossType.name);
+    expect(names).toEqual(['Mothership', 'Hive Carrier', 'Storm Reaper', 'Mothership', 'Hive Carrier']);
+  });
+
+  it('leave a gap in every ring and curtain, within reach of the ship', () => {
+    for (const [wave, volley] of [
+      [10, 'ring'],
+      [15, 'curtain'],
+    ] as const) {
+      const { g } = boss(wave);
+      const e = g.enemies.find((o: any) => o.kind === 'boss');
+      e.y = 160;
+      e.pattern = g.bossType.volleys.indexOf(volley);
+      expect(e.pattern).toBeGreaterThanOrEqual(0);
+      for (const x of [40, g.W / 2, g.W - 40]) {
+        g.shipX = x;
+        g.enemyShots.length = 0;
+        g.aimGap(e);
+        g.bossVolley(e);
+        const shots = g.enemyShots.filter((b: any) => b.alive !== false);
+        expect(shots.length, volley).toBeGreaterThan(5);
+        // Where each shot crosses the ship's height; the ship slides into the gap.
+        const cross = shots
+          .filter((b: any) => b.vy > 0)
+          .map((b: any) => b.x + (b.vx * (g.shipY - b.y)) / b.vy)
+          .concat([-60, g.W + 60])
+          .sort((a: number, b: number) => a - b);
+        const reach = cross.some((c: number, i: number) => {
+          const next = cross[i + 1];
+          if (next === undefined || next - c < 100) return false;
+          const at = Math.min(Math.max(x, c + 45), next - 45);
+          return at > 0 && at < g.W && Math.abs(at - x) < 260;
+        });
+        expect(reach, `${volley} with the ship at ${x}`).toBe(true);
+      }
+    }
+  });
+
+  it('a Hive Carrier never fills the sky with scouts', () => {
+    const { g } = boss(10);
+    const e = g.enemies.find((o: any) => o.kind === 'boss');
+    e.pattern = g.bossType.volleys.indexOf('brood');
+    for (let i = 0; i < 12; i++) g.bossVolley(e);
+    expect(g.enemies.filter((o: any) => o.kind === 'scout').length).toBeLessThanOrEqual(6);
   });
 });

@@ -1,21 +1,32 @@
 import { TAU } from '../../core/math';
 import { BaseGame } from '../base';
 import { banner, fillRoundRect, progressBar, roundRectPath, shade, text } from '../draw';
+import { squeeze } from '../pace';
 import { drawStatBar, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
 import { CAPACITY, canPour, dealTubes, pour, solved, type Tubes } from './tubes';
 
 const DESIGN_W = 600;
-const PER_ROW = 5;
+const PER_ROW = 6;
 const LEVEL_BONUS = 200;
 const TIME_POINTS = 5;
 const CLEAR_SEC = 1.6;
 const SHIELD_SECONDS = 20;
-const DEFAULT_BALLS = ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7', '#f97316', '#ec4899'];
+const DEFAULT_BALLS = [
+  '#ef4444',
+  '#3b82f6',
+  '#22c55e',
+  '#facc15',
+  '#a855f7',
+  '#f97316',
+  '#ec4899',
+  '#e2e8f0',
+  '#78350f',
+];
 
-/** Colours on level n: 3 on the first, one more per level, up to 7. */
+/** Colours on level n: 3 on the first, one more per level up to 7, then 8 from level 8 and 9 from level 12. */
 export function coloursFor(level: number): number {
-  return Math.min(7, 2 + level);
+  return Math.min(7, 2 + level) + (level >= 8 ? 1 : 0) + (level >= 12 ? 1 : 0);
 }
 
 /** Seconds on the clock for a level with this many colours. */
@@ -53,7 +64,7 @@ export class SortGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['levels', 'moves']) this.addStat(key, 0);
-    this.startLevel(1);
+    this.startLevel(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -127,12 +138,13 @@ export class SortGame extends BaseGame {
 
   private startLevel(level: number): void {
     this.level = level;
+    this.reach(level);
     const colours = coloursFor(level);
     this.tubes = dealTubes(this.rng, colours, 2 + (this.hasBoost('head-start') ? 1 : 0));
     this.selected = -1;
     this.cursor = 0;
     this.history = [];
-    this.levelTime = sortTime(colours);
+    this.levelTime = Math.round(sortTime(colours) * squeeze(level, 5, 0.7));
     this.timeLeft = this.levelTime;
     this.bannerT = 1.4;
   }

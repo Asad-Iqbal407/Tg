@@ -174,7 +174,7 @@ export class TetrisGame extends BaseGame {
     const skinStart = this.skinParam('startLevel', 1);
     const base = Number.isFinite(skinStart) ? Math.round(skinStart) : 1;
     const headStart = this.hasBoost('head-start') ? HEAD_START_LEVEL : 1;
-    this.startLevel = Math.min(MAX_LEVEL, Math.max(1, base, headStart));
+    this.startLevel = Math.min(MAX_LEVEL, Math.max(this.firstStage, base, headStart));
     this.level = this.startLevel;
     this.active = newPiece(this.queue.next());
     this.look = buildLook((key, fallback) => this.skinColor(key, fallback));
@@ -182,6 +182,7 @@ export class TetrisGame extends BaseGame {
     this.addStat('tetrises', 0);
     this.addStat('pieces', 0);
     this.maxStat('level', this.level);
+    this.reach(this.level);
   }
 
   protected tick(dt: number): void {
@@ -541,6 +542,7 @@ export class TetrisGame extends BaseGame {
     if (level > this.level) {
       this.level = level;
       this.maxStat('level', level);
+      this.reach(level);
       this.bannerText = `LEVEL ${level}`;
       this.bannerT = BANNER_SEC;
       this.audio.play('levelup');

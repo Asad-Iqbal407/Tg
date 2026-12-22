@@ -24,7 +24,7 @@ interface Rect {
 /** Sudoku: fill the grid so every row, column and box holds 1 to 9 once. Three mistakes and the run is over. */
 export class SudokuGame extends BaseGame {
   private readonly u: number;
-  private puzzleNum = 1;
+  private puzzleNum = this.firstStage;
   private given: boolean[] = [];
   private cells: Grid = [];
   private solution: Grid = [];
@@ -107,6 +107,7 @@ export class SudokuGame extends BaseGame {
   }
 
   private newPuzzle(): void {
+    this.reach(this.puzzleNum);
     const { puzzle, solution } = makePuzzle(this.rng, givensFor(this.puzzleNum));
     this.solution = solution;
     this.cells = [...puzzle];

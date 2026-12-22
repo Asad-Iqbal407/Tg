@@ -204,10 +204,10 @@ describe('Mini Golf game', () => {
     }
   });
 
-  it('ends after the ninth hole', () => {
+  it('ends after the last hole', () => {
     const { game } = createGame(golfGame, { seed: 1 });
     const g = game as unknown as Peek & { startHole(i: number): void; finishHole(n: number): void };
-    g.startHole(8);
+    g.startHole(HOLES.length - 1);
     g.finishHole(4);
     run(game, 3);
     expect(game.isOver()).toBe(true);

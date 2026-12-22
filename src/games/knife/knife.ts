@@ -79,10 +79,10 @@ export class KnifeGame extends BaseGame {
     this.u = this.W / DESIGN_W;
     this.shield = this.hasBoost('shield');
     for (const key of ['knives', 'stages', 'apples']) this.addStat(key, 0);
-    if (this.hasBoost('head-start')) {
+    if (this.hasBoost('head-start') && this.firstStage < HEAD_START_STAGE) {
       for (let s = 1; s < HEAD_START_STAGE; s++) this.score += STAGE_POINTS * s;
       this.startStage(HEAD_START_STAGE);
-    } else this.startStage(1);
+    } else this.startStage(this.firstStage);
   }
 
   protected tick(dt: number): void {
@@ -187,6 +187,7 @@ export class KnifeGame extends BaseGame {
 
   private startStage(stage: number): void {
     this.stage = stage;
+    this.reach(stage);
     this.stageT = 0;
     this.left = knivesFor(stage);
     this.flying = null;

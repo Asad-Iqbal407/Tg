@@ -23,6 +23,7 @@ export const knifeGame: GameDefinition = {
   ],
   touchHint: 'Tap anywhere to throw. Time it between the knives already in the log.',
   touchButtons: [],
+  stageName: 'Stage',
   scorePerCoin: 120,
   scorePerXp: 30,
   music: { bpm: 124, root: 57, scale: 'minor', progression: [0, 6, 5, 4], seed: 173, lead: 'square' },

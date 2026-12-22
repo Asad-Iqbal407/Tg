@@ -2,7 +2,15 @@ import type { AudioLike } from '../core/audio';
 import { FloatingTexts, Particles, Shake } from '../core/fx';
 import type { Input } from '../core/input';
 import type { Rng } from '../core/rng';
-import type { BoostId, GameInstance, GameResult, GameServices, Insets } from './types';
+import type {
+  BoostId,
+  GameInstance,
+  GameResult,
+  GameServices,
+  Insets,
+  VersusMatch,
+  VersusOutcome,
+} from './types';
 
 /** Shared plumbing for all games: effects, scoring, stats and a delayed game-over sequence. */
 export abstract class BaseGame implements GameInstance {
@@ -23,12 +31,17 @@ export abstract class BaseGame implements GameInstance {
   protected readonly particles: Particles;
   protected readonly shake: Shake;
   protected readonly texts = new FloatingTexts();
+  /** The stage this run begins at: 1, or a later one the player reached before and chose to pick up from. */
+  protected readonly firstStage: number;
+  /** Set for a match between two people on this device; null for an ordinary run. */
+  protected readonly versus: VersusMatch | null;
 
   protected score = 0;
   protected coins = 0;
   protected time = 0;
   protected readonly stats: Record<string, number> = {};
 
+  private matchEnd: VersusOutcome | null = null;
   private ending = false;
   private endTimer = 0;
 
@@ -40,6 +53,8 @@ export abstract class BaseGame implements GameInstance {
     this.audio = services.audio;
     this.rng = services.rng;
     this.insets = services.insets;
+    this.firstStage = Math.max(1, Math.floor(services.startStage ?? 1));
+    this.versus = services.versus ?? null;
     this.fxRng = services.rng.fork();
     this.particles = new Particles(this.fxRng);
     this.particles.density = services.reducedMotion ? 0.35 : 1;
@@ -76,6 +91,16 @@ export abstract class BaseGame implements GameInstance {
     this.services.haptic(120);
   }
 
+  /** Ends a two-player match: `winner` is 0 for a draw. */
+  protected endMatch(winner: 0 | 1 | 2, detail: string, delay = 0.05): void {
+    this.matchEnd ??= { winner, detail };
+    this.endGame(delay, false);
+  }
+
+  outcome(): VersusOutcome | null {
+    return this.matchEnd;
+  }
+
   protected hasBoost(id: BoostId): boolean {
     return this.services.loadout.boosts.has(id);
   }
@@ -99,6 +124,11 @@ export abstract class BaseGame implements GameInstance {
 
   protected maxStat(key: string, v: number): void {
     this.stats[key] = Math.max(this.stats[key] ?? 0, v);
+  }
+
+  /** Notes that stage `n` has begun, so the player can start a later run from it. */
+  protected reach(n: number): void {
+    this.maxStat('stage', n);
   }
 
   getResult(): GameResult {

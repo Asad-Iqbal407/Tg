@@ -9,7 +9,7 @@ import { clear, compact, fmt, h, prefersReducedMotion } from './dom';
 import { icon, type IconName } from './icons';
 import { openLobby } from './lobby';
 import { Toaster } from './overlay';
-import { PlayScreen } from './play';
+import { type PlayMode, PlayScreen } from './play';
 import { askProgressChoice } from './screens/account';
 import { achievementsScreen } from './screens/achievements';
 import { homeScreen } from './screens/home';
@@ -64,7 +64,7 @@ export class App {
   private readonly nav: HTMLElement;
   private screen: Screen | null = null;
   private play: PlayScreen | null = null;
-  private pendingBoosts: { gameId: GameId; boosts: BoostId[]; challenge: boolean } | null = null;
+  private pendingBoosts: { gameId: GameId; boosts: BoostId[]; mode: PlayMode } | null = null;
   private pendingLobby: GameId | null = null;
   private readonly hud: {
     level: HTMLElement;
@@ -215,9 +215,9 @@ export class App {
     else location.hash = target;
   }
 
-  /** Called by the lobby: start a run with the chosen boosts. */
-  launch(gameId: GameId, boosts: BoostId[], challenge = false): void {
-    this.pendingBoosts = { gameId, boosts, challenge };
+  /** Called by the lobby: start a run (or a two-player match) with the chosen boosts. */
+  launch(gameId: GameId, boosts: BoostId[], mode: PlayMode = {}): void {
+    this.pendingBoosts = { gameId, boosts, mode };
     this.navigate(`play/${gameId}`);
   }
 
@@ -232,12 +232,10 @@ export class App {
     this.navigate('');
   }
 
-  takePendingBoosts(gameId: GameId): { boosts: BoostId[]; challenge: boolean } {
+  takePendingBoosts(gameId: GameId): { boosts: BoostId[]; mode: PlayMode } {
     const p = this.pendingBoosts;
     this.pendingBoosts = null;
-    return p && p.gameId === gameId
-      ? { boosts: p.boosts, challenge: p.challenge }
-      : { boosts: [], challenge: false };
+    return p && p.gameId === gameId ? { boosts: p.boosts, mode: p.mode } : { boosts: [], mode: {} };
   }
 
   private cloudNotice(notice: CloudNotice): void {
@@ -296,7 +294,7 @@ export class App {
       document.body.classList.add('is-playing');
       document.title = `${def.title} · Neon Arcade`;
       const launch = this.takePendingBoosts(def.id);
-      this.play = new PlayScreen(this, def, launch.boosts, launch.challenge);
+      this.play = new PlayScreen(this, def, launch.boosts, launch.mode);
       this.main.appendChild(this.play.el);
       this.play.start();
       return;

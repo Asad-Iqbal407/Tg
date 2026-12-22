@@ -29,6 +29,7 @@ export const platformerGame: GameDefinition = {
     { action: 'secondary', label: 'B', side: 'right', slot: 0 },
     { action: 'primary', label: 'A', side: 'right', slot: 1 },
   ],
+  stageName: 'Course',
   scorePerCoin: 400,
   scorePerXp: 80,
   music: { bpm: 140, root: 60, scale: 'major', progression: [0, 3, 4, 0], seed: 21, lead: 'square' },

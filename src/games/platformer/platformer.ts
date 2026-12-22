@@ -229,7 +229,7 @@ const enemyLingers = (e: Enemy): boolean =>
 export class PlatformerGame extends BaseGame {
   private readonly seed: number;
   private readonly preview: boolean;
-  private levelNum = 1;
+  private levelNum = this.firstStage;
   private level!: LevelData;
   private theme!: Theme;
   private phase: Phase = 'play';
@@ -305,6 +305,7 @@ export class PlatformerGame extends BaseGame {
 
   /** Build the current course. `fresh` starts it from the beginning; otherwise this is a respawn. */
   private loadLevel(fresh: boolean): void {
+    this.reach(this.levelNum);
     this.level = buildLevel(this.levelNum, this.seed);
     this.theme = themeFor(this.levelNum);
     this.tones = { groundDark: shade(this.theme.ground, -0.18), grassDark: shade(this.theme.grass, -0.25) };

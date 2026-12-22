@@ -1,12 +1,13 @@
 import type { GameDefinition } from '../types';
+import { HOLES } from './course';
 import { GolfGame } from './golf';
 
 export const golfGame: GameDefinition = {
   id: 'golf',
   title: 'Mini Golf',
-  tagline: 'Nine holes. Pull back, aim, putt.',
+  tagline: 'Eighteen holes. Pull back, aim, putt.',
   description:
-    'Play a nine-hole mini golf course: doglegs, blocks, sand traps, a water hazard with a bridge, a turning windmill, bumpers and a grand finale. Pull back anywhere on the screen and let go to putt: the further you pull, the harder you hit. Too fast over the cup and the ball rattles past. Finish each hole in as few strokes as you can.',
+    'Play an eighteen-hole mini golf course: doglegs, blocks, sand traps, canals, an island green, turning windmills, bumper alleys and a champion’s finish. Pull back anywhere on the screen and let go to putt: the further you pull, the harder you hit. Too fast over the cup and the ball rattles past. Finish each hole in as few strokes as you can.',
   genre: 'Putting sport',
   inspiredBy: 'Mini golf',
   width: 600,
@@ -24,6 +25,8 @@ export const golfGame: GameDefinition = {
   ],
   touchHint: 'Drag back from anywhere, like a slingshot, and let go to putt.',
   touchButtons: [],
+  stageName: 'Hole',
+  stageMax: HOLES.length,
   scorePerCoin: 250,
   scorePerXp: 60,
   music: { bpm: 100, root: 65, scale: 'major', progression: [0, 3, 4, 0], seed: 193, lead: 'triangle' },

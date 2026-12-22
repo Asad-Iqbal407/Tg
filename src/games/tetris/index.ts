@@ -36,6 +36,8 @@ export const tetrisGame: GameDefinition = {
     { action: 'up', label: 'ROT', side: 'right', slot: 0 },
     { action: 'secondary', label: 'HOLD', side: 'right', slot: 1 },
   ],
+  stageName: 'Level',
+  stageMax: 15,
   scorePerCoin: 500,
   scorePerXp: 100,
   music: { bpm: 140, root: 57, scale: 'minor', progression: [0, 3, 4, 0], seed: 81, lead: 'square' },

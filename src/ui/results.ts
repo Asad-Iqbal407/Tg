@@ -1,5 +1,6 @@
 import type { GameDefinition } from '../games/types';
 import type { RunSummary } from '../meta/arcade';
+import { MEDAL_NAME, MEDAL_REWARD, nextMedal } from '../meta/medals';
 import type { App } from './app';
 import { append, countUp, duration, fmt, h } from './dom';
 import { icon } from './icons';
@@ -8,6 +9,8 @@ import { gapToBest } from './target';
 
 export interface ResultActions {
   playAgain(): void;
+  /** Another run that begins at this stage. */
+  playFrom(stage: number): void;
   changeLoadout(): void;
   exit(): void;
 }
@@ -33,7 +36,21 @@ export function showResults(app: App, def: GameDefinition, s: RunSummary, action
   const badges = h('div', { class: 'results__badges' });
   if (s.isNewBest && s.result.score > 0)
     badges.appendChild(h('span', { class: 'badge badge--gold' }, icon('star'), 'New best!'));
-  const gap = gapToBest(s.result.score, s.previousBest);
+  const topMedal = s.medals.at(-1);
+  if (topMedal)
+    badges.appendChild(
+      h(
+        'span',
+        { class: `badge badge--medal medal--${topMedal}` },
+        icon('medal'),
+        `${MEDAL_NAME[topMedal]} medal`,
+      ),
+    );
+  if (!s.ranked)
+    badges.appendChild(
+      h('span', { class: 'badge' }, icon('flag'), `From ${def.stageName ?? 'Stage'} ${s.stage}`),
+    );
+  const gap = s.ranked ? gapToBest(s.result.score, s.previousBest) : null;
   if (gap) badges.appendChild(h('span', { class: 'badge' }, icon('target'), gap));
   if (s.rank !== null)
     badges.appendChild(h('span', { class: 'badge' }, icon('trophy'), `#${s.rank} in Hall of Fame`));
@@ -100,6 +117,54 @@ export function showResults(app: App, def: GameDefinition, s: RunSummary, action
       ),
     );
   }
+  for (const m of s.medals) {
+    const r = MEDAL_REWARD[m];
+    extras.appendChild(
+      h(
+        'div',
+        { class: `unlock unlock--medal medal--${m}` },
+        icon('medal'),
+        h(
+          'div',
+          null,
+          h('strong', { text: `${MEDAL_NAME[m]} medal!` }),
+          h('span', {
+            text: `+${r.coins} coins${r.gems ? ` · +${r.gems} gem${r.gems > 1 ? 's' : ''}` : ''}`,
+          }),
+        ),
+      ),
+    );
+  }
+  const goal = s.ranked ? nextMedal(def.id, Math.max(s.previousBest, s.result.score)) : null;
+  if (goal && s.result.score > 0)
+    extras.appendChild(
+      h('p', {
+        class: 'results__goal muted small',
+        text: `Next medal: ${MEDAL_NAME[goal.medal]} at ${fmt(goal.score)}`,
+      }),
+    );
+  // A run that got somewhere can be picked up from there.
+  const reached = Math.floor(s.result.stats['stage'] ?? 1);
+  if (def.stageName && reached > 1 && reached !== s.stage && reached !== def.stageMax)
+    extras.appendChild(
+      h(
+        'div',
+        { class: 'unlock unlock--resume' },
+        icon('flag'),
+        h(
+          'div',
+          null,
+          h('strong', { text: `Pick up from ${def.stageName} ${reached}` }),
+          h('span', { text: 'Earns coins and XP. High scores count from the start.' }),
+        ),
+        h('button', {
+          class: 'btn btn--ghost btn--sm',
+          text: 'Go',
+          attrs: { type: 'button', 'aria-label': `Play from ${def.stageName} ${reached}` },
+          on: { click: act(() => actions.playFrom(reached)) },
+        }),
+      ),
+    );
   for (const lv of s.levelUps) {
     extras.appendChild(
       h(
@@ -210,7 +275,7 @@ export function showResults(app: App, def: GameDefinition, s: RunSummary, action
         'button',
         { class: 'btn btn--primary', attrs: { type: 'button' }, on: { click: act(actions.playAgain) } },
         icon('restart'),
-        'Play again',
+        s.ranked ? 'Play again' : `Again from ${s.stage}`,
       ),
     ),
   );

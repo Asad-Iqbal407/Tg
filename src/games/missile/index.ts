@@ -22,6 +22,7 @@ export const missileGame: GameDefinition = {
   ],
   touchHint: 'Tap the sky a little ahead of a missile to blow it up.',
   touchButtons: [],
+  stageName: 'Wave',
   scorePerCoin: 300,
   scorePerXp: 70,
   music: { bpm: 128, root: 57, scale: 'minor', progression: [0, 6, 5, 4], seed: 251, lead: 'square' },

@@ -53,8 +53,10 @@ export function fmt(n: number): string {
 
 export function compact(n: number): string {
   const v = Math.floor(n);
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1)}M`;
-  if (v >= 10_000) return `${(v / 1000).toFixed(v >= 100_000 ? 0 : 1)}K`;
+  // One decimal for the first few, but "15K" rather than "15.0K".
+  const short = (x: number, whole: boolean) => x.toFixed(whole ? 0 : 1).replace(/\.0$/, '');
+  if (v >= 1_000_000) return `${short(v / 1_000_000, v >= 10_000_000)}M`;
+  if (v >= 10_000) return `${short(v / 1000, v >= 100_000)}K`;
   return v.toLocaleString('en-US');
 }
 
