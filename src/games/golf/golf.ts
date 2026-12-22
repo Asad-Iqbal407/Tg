@@ -1,9 +1,9 @@
 import { TAU } from '../../core/math';
 import { BaseGame } from '../base';
-import { banner, progressBar, shade, text } from '../draw';
-import { drawStatBar, statBarHeight } from '../statbar';
+import { banner, fillRoundRect, hash1, progressBar, shade, text } from '../draw';
+import { drawStatBar, mixHex, statBarHeight } from '../statbar';
 import type { GameServices } from '../types';
-import { bladesOf, bounceOff, HOLES, type Hole, inRect, type Pt, wallsOf } from './course';
+import { bladesOf, bounceOff, boundsOf, HOLES, type Hole, inRect, type Pt, wallsOf } from './course';
 
 const DESIGN_W = 600;
 const BALL_R = 0.024;
@@ -21,10 +21,19 @@ const MAX_STROKES = 8;
 const ACE_POINTS = 500;
 const HOLE_POINTS = 100;
 const SINK_SEC = 1.6;
+/** Rough kept in view on every side of the hole, in course units. */
+const MARGIN = 0.05;
 /** A drag this long (as a share of the course width) is a full-power putt. */
 const FULL_DRAG = 0.42;
 const KEY_TURN = 2.2;
 const CHARGE_RATE = 1.1;
+
+interface View {
+  /** Screen position of the course's origin, and logical px per course unit. */
+  ox: number;
+  oy: number;
+  s: number;
+}
 
 /** Points for a hole: 100 for every stroke under par + 3, and a bonus for a hole in one. */
 export function holePoints(strokes: number, par: number): number {
@@ -79,11 +88,10 @@ export class GolfGame extends BaseGame {
 
   render(): void {
     const ctx = this.ctx;
-    ctx.fillStyle = this.skinColor('bg', '#14532d');
-    ctx.fillRect(0, 0, this.W, this.H);
     const v = this.view();
     ctx.save();
     ctx.translate(this.shake.x, this.shake.y);
+    this.drawRough(v);
     this.drawHole(v);
     if (!this.moving() && this.sinkT <= 0 && !this.isEnding) this.drawAim(v);
     if (this.sinkT <= 0 || this.sinkT > SINK_SEC - 0.25) this.drawBall(v);
@@ -132,12 +140,19 @@ export class GolfGame extends BaseGame {
     }
   }
 
-  /** Course units to screen: a uniform scale that fits the 1 x 1.4 course below the HUD. */
-  private view(): { ox: number; oy: number; s: number } {
-    const top = this.insets.top + statBarHeight(this.u) + 4 * this.u;
+  /** Course units to screen: a uniform scale that fits the hole, with a margin of rough around it, below the HUD. */
+  private view(): View {
+    const b = boundsOf(this.hole);
+    const top = this.insets.top + statBarHeight(this.u) + 8 * this.u;
     const bottom = this.H - this.insets.bottom - 64 * this.u;
-    const s = Math.min(this.W - 16 * this.u, (bottom - top) / 1.4);
-    return { ox: (this.W - s) / 2, oy: top + (bottom - top - s * 1.4) / 2, s };
+    const w = b.x1 - b.x0 + MARGIN * 2;
+    const h = b.y1 - b.y0 + MARGIN * 2;
+    const s = Math.min(this.W / w, (bottom - top) / h);
+    return {
+      ox: this.W / 2 - ((b.x0 + b.x1) / 2) * s,
+      oy: (top + bottom) / 2 - ((b.y0 + b.y1) / 2) * s,
+      s,
+    };
   }
 
   private startHole(i: number): void {
@@ -317,12 +332,13 @@ export class GolfGame extends BaseGame {
               ? 'PAR'
               : strokes === par + 1
                 ? 'BOGEY'
-                : `+${strokes - par}`;
+                : `${strokes - par} OVER PAR`;
     const v = this.view();
     this.texts.add(
       v.ox + v.s / 2,
       v.oy + v.s * 0.7,
-      `${label} +${points}`,
+      // A hole played out at the stroke limit pays nothing, so there is nothing to add.
+      points > 0 ? `${label}  +${points}` : label,
       strokes <= par ? '#fde047' : '#ffffff',
       26 * this.u,
       1.5,
@@ -394,105 +410,275 @@ export class GolfGame extends BaseGame {
     this.startHole(this.holeIndex + 1);
   }
 
-  private drawHole(v: { ox: number; oy: number; s: number }): void {
+  /** The rough around the hole: mown light and dark, with bushes, flowers and stones that differ from hole to hole. */
+  private drawRough(v: View): void {
     const ctx = this.ctx;
+    const u = this.u;
+    const bg = this.skinColor('bg', '#14532d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(-20, -20, this.W + 40, this.H + 40);
+    ctx.fillStyle = mixHex(bg, '#ffffff', 0.05);
+    for (let k = -8; k < 16; k += 2) {
+      ctx.beginPath();
+      ctx.moveTo(k * 70 * u, -20);
+      ctx.lineTo((k + 1) * 70 * u, -20);
+      ctx.lineTo((k + 1) * 70 * u + this.H * 0.45, this.H + 20);
+      ctx.lineTo(k * 70 * u + this.H * 0.45, this.H + 20);
+      ctx.fill();
+    }
+    const felt = this.skinColor('felt', '#22c55e');
+    for (let k = 0; k < 90; k++) {
+      const n = k + this.holeIndex * 131;
+      const x = hash1(n) * this.W;
+      const y = hash1(n + 500) * this.H;
+      // Plants keep clear of the playing area and its border.
+      if (this.nearCourse((x - v.ox) / v.s, (y - v.oy) / v.s)) continue;
+      const size = (0.7 + hash1(n + 900) * 0.7) * u;
+      if (k % 3 === 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(x + 5 * size, y + 9 * size, 22 * size, 14 * size, 0, 0, TAU);
+        ctx.fill();
+        for (const [dx, dy, r, t] of [
+          [-9, 3, 13, 0.1],
+          [10, 4, 12, 0.18],
+          [0, -6, 15, 0.3],
+        ] as const) {
+          ctx.fillStyle = mixHex(bg, felt, t + 0.12);
+          ctx.beginPath();
+          ctx.arc(x + dx * size, y + dy * size, r * size, 0, TAU);
+          ctx.fill();
+        }
+      } else if (k % 3 === 1) {
+        ctx.fillStyle = k % 2 === 0 ? this.skinColor('flag', '#ef4444') : '#fef9c3';
+        for (let f = 0; f < 5; f++) {
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(f * 1.257) * 4 * size, y + Math.sin(f * 1.257) * 4 * size, 2.6 * size, 0, TAU);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2 * size, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = mixHex(bg, felt, 0.4);
+        ctx.lineWidth = 2 * u;
+        ctx.beginPath();
+        for (let b = -1; b <= 1; b++) {
+          ctx.moveTo(x + b * 2.5 * size, y);
+          ctx.lineTo(x + b * 6 * size, y - 10 * size);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  /** Whether a point (course units) is inside the hole or close to its edge. */
+  private nearCourse(x: number, y: number): boolean {
+    let inside = false;
+    const o = this.hole.outline;
+    for (let i = 0; i < o.length; i++) {
+      const [ax, ay] = o[i] as Pt;
+      const [bx, by] = o[(i + 1) % o.length] as Pt;
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+      const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len2));
+      if (Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) < 0.075) return true;
+    }
+    return inside;
+  }
+
+  private drawHole(v: View): void {
+    const ctx = this.ctx;
+    const u = this.u;
     const P = (p: Pt): [number, number] => [v.ox + p[0] * v.s, v.oy + p[1] * v.s];
     const h = this.hole;
-    const path = (poly: readonly Pt[]) => {
+    const path = (poly: readonly Pt[], dx = 0, dy = 0) => {
       ctx.beginPath();
-      poly.forEach((p, i) => {
+      poly.forEach((p) => {
         const [x, y] = P(p);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        ctx.lineTo(x + dx, y + dy);
       });
       ctx.closePath();
     };
-    // Felt, with mowing stripes.
-    path(h.outline);
-    ctx.fillStyle = this.skinColor('felt', '#22c55e');
+    const wall = this.skinColor('wall', '#78350f');
+    const felt = this.skinColor('felt', '#22c55e');
+    ctx.lineJoin = 'round';
+    // The course stands a little proud of the ground.
+    path(h.outline, 5 * u, 9 * u);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 14 * u;
     ctx.fill();
+    ctx.stroke();
     ctx.save();
     path(h.outline);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let k = 0; k < 14; k += 2) ctx.fillRect(v.ox, v.oy + k * 0.1 * v.s, v.s, 0.1 * v.s);
-    for (const r of h.sand) {
+    // Felt, mown in a checker.
+    ctx.fillStyle = felt;
+    ctx.fillRect(v.ox, v.oy, v.s, v.s * 1.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    for (let row = 0; row < 14; row++)
+      for (let col = row % 2; col < 10; col += 2)
+        ctx.fillRect(v.ox + col * 0.1 * v.s, v.oy + row * 0.1 * v.s, 0.1 * v.s, 0.1 * v.s);
+    h.sand.forEach((r, n) => {
       const [x0, y0] = P([r.x0, r.y0]);
       const [x1, y1] = P([r.x1, r.y1]);
-      ctx.fillStyle = this.skinColor('sand', '#fde68a');
+      const sand = this.skinColor('sand', '#fde68a');
+      ctx.fillStyle = mixHex(sand, '#78350f', 0.28);
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    }
+      ctx.fillStyle = sand;
+      ctx.fillRect(x0, y0 + 5 * u, x1 - x0, y1 - y0 - 5 * u);
+      ctx.fillStyle = mixHex(sand, '#78350f', 0.2);
+      for (let k = 0; k < 46; k++)
+        ctx.fillRect(
+          x0 + hash1(k + n * 60) * (x1 - x0),
+          y0 + 8 * u + hash1(k + n * 60 + 30) * (y1 - y0 - 10 * u),
+          2.4 * u,
+          2.4 * u,
+        );
+    });
     for (const r of h.water) {
       const [x0, y0] = P([r.x0, r.y0]);
       const [x1, y1] = P([r.x1, r.y1]);
-      ctx.fillStyle = this.skinColor('water', '#3b82f6');
+      const water = this.skinColor('water', '#3b82f6');
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, mixHex(water, '#000000', 0.35));
+      g.addColorStop(0.25, water);
+      g.addColorStop(1, mixHex(water, '#ffffff', 0.15));
+      ctx.fillStyle = g;
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 2 * this.u;
-      for (let k = 0; k < 3; k++) {
-        const wy = y0 + ((k + 0.5) / 3) * (y1 - y0);
-        const off = Math.sin(this.time * 2 + k) * 6 * this.u;
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 2.4 * u;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const wy = y0 + ((k + 0.7) / 4.4) * (y1 - y0);
+        const wx = x0 + (0.12 + hash1(k + 3) * 0.45) * (x1 - x0) + Math.sin(this.time * 1.6 + k * 2) * 7 * u;
         ctx.beginPath();
-        ctx.moveTo(x0 + 6 * this.u + off, wy);
-        ctx.lineTo(x1 - 6 * this.u + off, wy);
+        ctx.moveTo(wx, wy);
+        ctx.quadraticCurveTo(wx + 10 * u, wy - 5 * u, wx + 20 * u, wy);
+        ctx.quadraticCurveTo(wx + 30 * u, wy + 5 * u, wx + 40 * u, wy);
         ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 3 * u;
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.lineCap = 'butt';
     }
-    ctx.restore();
-    const wall = this.skinColor('wall', '#78350f');
-    for (const b of h.blocks) {
-      path(b);
-      ctx.fillStyle = wall;
-      ctx.fill();
-    }
-    path(h.outline);
-    ctx.strokeStyle = wall;
-    ctx.lineWidth = 8 * this.u;
-    ctx.lineJoin = 'round';
+    // The tee mat.
+    const [tx, ty] = P(h.tee);
+    fillRoundRect(ctx, tx - 34 * u, ty - 22 * u, 68 * u, 44 * u, 8 * u, 'rgba(0,0,0,0.16)');
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const side of [-1, 1]) ctx.fillRect(tx + side * 27 * u - 2 * u, ty - 12 * u, 4 * u, 24 * u);
+    // The border's shadow on the felt.
+    path(h.outline, 0, 7 * u);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 12 * u;
     ctx.stroke();
+    ctx.restore();
+    const timber = (draw: () => void) => {
+      draw();
+      ctx.strokeStyle = mixHex(wall, '#000000', 0.35);
+      ctx.lineWidth = 13 * u;
+      ctx.stroke();
+      ctx.strokeStyle = wall;
+      ctx.lineWidth = 9 * u;
+      ctx.stroke();
+      ctx.strokeStyle = mixHex(wall, '#ffffff', 0.35);
+      ctx.lineWidth = 2 * u;
+      ctx.stroke();
+    };
+    for (const b of h.blocks) {
+      path(b, 3 * u, 8 * u);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fill();
+      path(b);
+      ctx.fillStyle = mixHex(wall, '#ffffff', 0.12);
+      ctx.fill();
+      timber(() => path(b));
+    }
+    timber(() => path(h.outline));
     for (const bm of h.bumpers) {
       const [x, y] = P([bm.x, bm.y]);
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(x, y, bm.r * v.s, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#fecaca';
-      ctx.beginPath();
-      ctx.arc(x, y, bm.r * v.s * 0.5, 0, TAU);
-      ctx.fill();
+      const r = bm.r * v.s;
+      for (const [k, dy, color] of [
+        [1, 6 * u, 'rgba(0,0,0,0.28)'],
+        [1, 0, '#b91c1c'],
+        [0.86, -2 * u, '#ef4444'],
+        [0.56, -2 * u, '#fecaca'],
+        [0.32, -2 * u, '#ef4444'],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y + dy, r * k, 0, TAU);
+        ctx.fill();
+      }
     }
-    const [cx, cy] = P(h.cup);
-    ctx.fillStyle = '#052e16';
+    this.drawCup(...P(h.cup), CUP_R * v.s);
+    if (h.windmill) this.drawWindmill(h.windmill, P);
+  }
+
+  /** The cup and its flag, which waves a little. */
+  private drawCup(cx: number, cy: number, r: number): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath();
-    ctx.arc(cx, cy, CUP_R * v.s, 0, TAU);
+    ctx.arc(cx, cy, r * 1.12, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#021a0c';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.45, r * 0.7, r * 0.4, 0, 0, TAU);
     ctx.fill();
     ctx.fillStyle = '#e5e7eb';
-    ctx.fillRect(cx - 1.5 * this.u, cy - 60 * this.u, 3 * this.u, 60 * this.u);
+    ctx.fillRect(cx - 2 * u, cy - 78 * u, 4 * u, 80 * u);
+    const wave = Math.sin(this.time * 3.2) * 4 * u;
     ctx.fillStyle = this.skinColor('flag', '#ef4444');
     ctx.beginPath();
-    ctx.moveTo(cx + 1.5 * this.u, cy - 60 * this.u);
-    ctx.lineTo(cx + 34 * this.u, cy - 50 * this.u);
-    ctx.lineTo(cx + 1.5 * this.u, cy - 40 * this.u);
+    ctx.moveTo(cx + 2 * u, cy - 78 * u);
+    ctx.quadraticCurveTo(cx + 20 * u, cy - 78 * u + wave, cx + 44 * u, cy - 63 * u);
+    ctx.quadraticCurveTo(cx + 20 * u, cy - 52 * u + wave, cx + 2 * u, cy - 48 * u);
     ctx.fill();
-    if (h.windmill) {
-      const [wx, wy] = P([h.windmill.x, h.windmill.y]);
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 10 * this.u;
-      ctx.lineCap = 'round';
-      for (const [a, b] of bladesOf(h.windmill, this.windAngle)) {
+  }
+
+  /** Four sails on a little round mill; only the sails are solid. */
+  private drawWindmill(w: NonNullable<Hole['windmill']>, P: (p: Pt) => [number, number]): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    const [wx, wy] = P([w.x, w.y]);
+    const blades = bladesOf(w, this.windAngle).map(([a, b]) => [P(a), P(b)] as const);
+    ctx.lineCap = 'round';
+    const sails = (dy: number, width: number, style: string) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width * u;
+      for (const [a, b] of blades) {
         ctx.beginPath();
-        ctx.moveTo(...P(a));
-        ctx.lineTo(...P(b));
+        ctx.moveTo(a[0], a[1] + dy);
+        ctx.lineTo(b[0], b[1] + dy);
         ctx.stroke();
       }
-      ctx.fillStyle = '#b91c1c';
+    };
+    sails(8 * u, 13, 'rgba(0,0,0,0.25)');
+    sails(0, 13, '#cbd5e1');
+    sails(-1 * u, 8, '#ffffff');
+    ctx.lineCap = 'butt';
+    for (const [r, color] of [
+      [19, '#7f1d1d'],
+      [16, '#dc2626'],
+      [6, '#fde047'],
+    ] as const) {
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(wx, wy, 10 * this.u, 0, TAU);
+      ctx.arc(wx, wy, r * u, 0, TAU);
       ctx.fill();
     }
   }
 
-  private drawBall(v: { ox: number; oy: number; s: number }): void {
+  private drawBall(v: View): void {
     const ctx = this.ctx;
     const x = v.ox + this.x * v.s;
     const y = v.oy + this.y * v.s;
@@ -511,7 +697,7 @@ export class GolfGame extends BaseGame {
   }
 
   /** The aim: a dotted line from the ball, longer with more power. */
-  private drawAim(v: { ox: number; oy: number; s: number }): void {
+  private drawAim(v: View): void {
     const ctx = this.ctx;
     const x = v.ox + this.x * v.s;
     const y = v.oy + this.y * v.s;

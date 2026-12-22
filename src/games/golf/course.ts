@@ -150,6 +150,13 @@ export function wallsOf(h: Hole): [Pt, Pt][] {
   return out;
 }
 
+/** The box a hole fills, so the screen can be fitted to it. */
+export function boundsOf(h: Hole): Rect {
+  const xs = h.outline.map((p) => p[0]);
+  const ys = h.outline.map((p) => p[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
 export function inRect(r: Rect, x: number, y: number): boolean {
   return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 }

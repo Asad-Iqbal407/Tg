@@ -1,7 +1,7 @@
 import { damp, TAU } from '../../core/math';
 import { BaseGame } from '../base';
-import { text } from '../draw';
-import { drawStatBar, statBarHeight } from '../statbar';
+import { text, hash1 } from '../draw';
+import { drawStatBar, statBarHeight, mixHex } from '../statbar';
 import type { GameServices } from '../types';
 
 /** A placed floor of the tower, or the block sliding above it. x and w in logical px. */
@@ -120,9 +120,10 @@ export class StackGame extends BaseGame {
     ctx.fillStyle = `rgba(2,6,23,${height * 0.5})`;
     ctx.fillRect(0, 0, this.W, this.H);
     this.drawStars();
+    this.drawSkyline();
     ctx.save();
     ctx.translate(this.shake.x, this.shake.y - this.camY);
-    this.drawGround();
+    this.drawTowerBase();
     this.floors.forEach((f, i) => this.drawSlab(f, this.floorY(i), this.hue(i)));
     if (!this.isEnding)
       this.drawSlab(this.moving, this.floorY(this.floors.length), this.hue(this.floors.length));
@@ -297,12 +298,77 @@ export class StackGame extends BaseGame {
     ctx.strokeRect(s.x + 0.5, y + 0.5, s.w - 1, h - 1);
   }
 
-  private drawGround(): void {
+  /** The lower part of the tower: a finished block of flats, windows lit here and there, that the new floors go on top of. */
+  private drawTowerBase(): void {
     const ctx = this.ctx;
-    ctx.fillStyle = this.skinColor('ground', '#0f172a');
-    ctx.fillRect(-20, 0, this.W + 40, 2000 * this.u);
-    ctx.fillStyle = this.skinColor('groundTop', '#334155');
-    ctx.fillRect(-20, 0, this.W + 40, 8 * this.u);
+    const u = this.u;
+    const bottom = this.camY + this.H + 40 * u;
+    if (bottom <= 0) return;
+    const wall = this.skinColor('ground', '#0f172a');
+    const trim = this.skinColor('groundTop', '#334155');
+    const w = (START_W + 70) * u;
+    const x = (this.W - w) / 2;
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, mixHex(wall, trim, 0.75));
+    g.addColorStop(0.5, mixHex(wall, trim, 0.45));
+    g.addColorStop(1, wall);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, w, bottom);
+    const cols = 7;
+    const rowH = 46 * u;
+    const pane = w / cols;
+    const lit = `hsl(${this.hue(3)},90%,78%)`;
+    for (let row = 0; row * rowH < bottom; row++) {
+      for (let c = 0; c < cols; c++) {
+        const n = hash1(row * 13 + c * 7 + 2);
+        ctx.fillStyle = n > 0.55 ? lit : mixHex(wall, '#000000', 0.35);
+        ctx.globalAlpha = n > 0.55 ? 0.35 + n * 0.6 : 0.7;
+        ctx.fillRect(x + c * pane + pane * 0.24, row * rowH + 24 * u, pane * 0.52, 22 * u);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // The roof ledge the first floor stands on.
+    ctx.fillStyle = mixHex(trim, '#ffffff', 0.18);
+    ctx.fillRect(x - 12 * u, 0, w + 24 * u, 6 * u);
+    ctx.fillStyle = trim;
+    ctx.fillRect(x - 12 * u, 6 * u, w + 24 * u, 9 * u);
+  }
+
+  /** Two rows of the city around the tower. They sink away slower than the tower grows, and vanish once it is high up. */
+  private drawSkyline(): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    const sky = this.skinColor('sky2', '#7c3aed');
+    const wall = this.skinColor('ground', '#0f172a');
+    const start = this.cameraRest();
+    for (const [layer, rate, base, tone] of [
+      [0, 0.35, 0.62, 0.45],
+      [1, 0.55, 0.78, 0.72],
+    ] as const) {
+      const y0 = this.H * base + (start - this.camY) * rate;
+      if (y0 - 260 * u > this.H) continue;
+      const color = mixHex(sky, wall, tone);
+      const step = (layer === 0 ? 62 : 84) * u;
+      for (let k = -1; k * step < this.W + step; k++) {
+        const n = hash1(k + layer * 50 + 4);
+        const h = (60 + n * 190) * u;
+        const x = k * step + hash1(k + 90) * 14 * u;
+        const w = step * (0.72 + hash1(k + layer * 30 + 9) * 0.36);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y0 - h, w, this.H - y0 + h + 20);
+        if (n > 0.72) ctx.fillRect(x + w / 2 - 2 * u, y0 - h - 34 * u, 4 * u, 36 * u);
+        ctx.fillStyle = 'rgba(253,230,138,0.5)';
+        for (let row = 0; row < 14; row++)
+          for (let c = 0; c < 3; c++)
+            if (hash1(k * 31 + row * 5 + c * 17 + layer * 7) > 0.62)
+              ctx.fillRect(x + w * (0.18 + c * 0.26), y0 - h + (16 + row * 26) * u, w * 0.13, 9 * u);
+      }
+    }
+  }
+
+  /** Where the camera sits before any floor is dropped. */
+  private cameraRest(): number {
+    return this.cameraTarget() - this.floorY(this.floors.length) + this.floorY(1);
   }
 
   /** Fixed stars that drift down slowly as the camera rises, for a sense of height. */

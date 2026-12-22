@@ -1,7 +1,7 @@
 import { clamp, TAU } from '../../core/math';
 import { BaseGame } from '../base';
-import { fillRoundRect, progressBar, shade, text } from '../draw';
-import { drawStatBar, statBarHeight } from '../statbar';
+import { fillRoundRect, progressBar, shade, text, hash1 } from '../draw';
+import { drawStatBar, statBarHeight, mixHex } from '../statbar';
 import type { GameServices } from '../types';
 
 const DESIGN_W = 600;
@@ -107,16 +107,11 @@ export class HoopsGame extends BaseGame {
 
   render(): void {
     const ctx = this.ctx;
-    const g = ctx.createLinearGradient(0, 0, 0, this.H);
-    g.addColorStop(0, this.skinColor('wall1', '#1e3a8a'));
-    g.addColorStop(0.75, this.skinColor('wall2', '#0f172a'));
-    g.addColorStop(0.75, this.skinColor('floor1', '#b45309'));
-    g.addColorStop(1, this.skinColor('floor2', '#78350f'));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, this.W, this.H);
     ctx.save();
     ctx.translate(this.shake.x, this.shake.y);
     const [hx, hy] = this.hoop();
+    this.drawArena();
+    this.drawShadow();
     this.drawBackboard(hx, hy);
     // A ball dropping through the hoop is drawn behind the net and the front of the rim.
     const b = this.ball;
@@ -148,7 +143,7 @@ export class HoopsGame extends BaseGame {
     );
     if (this.baskets === 0 && !this.ball) {
       text(ctx, 'FLICK UP TO SHOOT', this.W / 2, this.restY() - 110 * this.u, {
-        size: Math.round(26 * this.u),
+        size: Math.round(36 * this.u),
         align: 'center',
       });
     }
@@ -350,23 +345,178 @@ export class HoopsGame extends BaseGame {
     this.restX = this.rng.range(this.W * 0.22, this.W * 0.78);
   }
 
+  /** Where the back wall meets the floor. */
+  private floorY(): number {
+    return this.H * 0.72;
+  }
+
+  /** The arena: floodlights over a crowd that jumps for every basket, a padded wall, and a court in perspective. */
+  private drawArena(): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    const floor = this.floorY();
+    const wall1 = this.skinColor('wall1', '#1e3a8a');
+    const wall2 = this.skinColor('wall2', '#0f172a');
+    const g = ctx.createLinearGradient(0, 0, 0, floor);
+    g.addColorStop(0, wall2);
+    g.addColorStop(0.55, wall1);
+    g.addColorStop(1, mixHex(wall1, wall2, 0.6));
+    ctx.fillStyle = g;
+    ctx.fillRect(-20, -20, this.W + 40, floor + 22);
+    // Rows of the crowd, the nearer the bigger, bobbing gently and leaping after a basket.
+    const cheer = Math.max(0, this.netT) * 34 * u;
+    const tones = [mixHex(wall1, wall2, 0.35), mixHex(wall1, wall2, 0.55), mixHex(wall1, wall2, 0.78)];
+    for (let row = 0; row < 3; row++) {
+      const y = floor - (178 - row * 44) * u;
+      const step = (34 + row * 5) * u;
+      ctx.fillStyle = tones[row] ?? wall2;
+      ctx.beginPath();
+      for (let k = -1; k * step < this.W + step; k++) {
+        const n = hash1(k + row * 60 + 5);
+        const x = (k + (row % 2) * 0.5) * step;
+        const jump = Math.abs(Math.sin(this.time * 9 + k * 1.7 + row)) * cheer;
+        const top = y - n * 9 * u - Math.sin(this.time * 1.5 + k) * 1.5 * u - jump;
+        const r = (10 + row * 1.6) * u;
+        ctx.moveTo(x + r, top);
+        ctx.arc(x, top, r, 0, TAU);
+        ctx.rect(x - r * 1.35, top + r * 0.8, r * 2.7, 60 * u);
+      }
+      ctx.fill();
+    }
+    // Floodlights.
+    for (const side of [0.14, 0.86]) {
+      const lx = this.W * side;
+      const ly = this.insets.top + statBarHeight(u) + 34 * u;
+      const beam = ctx.createLinearGradient(0, ly, 0, floor);
+      beam.addColorStop(0, 'rgba(255,255,255,0.17)');
+      beam.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(lx - 24 * u, ly);
+      ctx.lineTo(lx + 24 * u, ly);
+      ctx.lineTo(this.W * (1 - side) + 150 * u, floor);
+      ctx.lineTo(this.W * (1 - side) - 150 * u, floor);
+      ctx.fill();
+      fillRoundRect(ctx, lx - 34 * u, ly - 13 * u, 68 * u, 22 * u, 5 * u, mixHex(wall2, '#ffffff', 0.12));
+      ctx.fillStyle = '#fefce8';
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.arc(lx + k * 20 * u, ly - 2 * u, 7 * u, 0, TAU);
+        ctx.fill();
+      }
+    }
+    // The padded barrier in front of the crowd.
+    const rim = this.skinColor('rim', '#ea580c');
+    ctx.fillStyle = mixHex(wall2, '#ffffff', 0.08);
+    ctx.fillRect(-20, floor - 40 * u, this.W + 40, 42 * u);
+    ctx.fillStyle = rim;
+    ctx.fillRect(-20, floor - 40 * u, this.W + 40, 5 * u);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    for (let x = 0; x < this.W + 60 * u; x += 75 * u) ctx.fillRect(x, floor - 35 * u, 2.5 * u, 36 * u);
+    this.drawCourt(floor);
+  }
+
+  private drawCourt(floor: number): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    const near = this.H + 20;
+    const mid = this.W / 2;
+    const g = ctx.createLinearGradient(0, floor, 0, this.H);
+    g.addColorStop(0, this.skinColor('floor1', '#b45309'));
+    g.addColorStop(1, this.skinColor('floor2', '#78350f'));
+    ctx.fillStyle = g;
+    ctx.fillRect(-20, floor, this.W + 40, near - floor);
+    // Boards run away from the player toward the middle of the wall.
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+    ctx.lineWidth = 2 * u;
+    ctx.beginPath();
+    for (let k = -14; k <= 14; k++) {
+      ctx.moveTo(mid + k * 34 * u, floor);
+      ctx.lineTo(mid + k * 78 * u, near);
+    }
+    ctx.stroke();
+    // The key, painted, with its free-throw circle.
+    const deep = (near - floor) * 0.46;
+    ctx.fillStyle = this.skinColor('rim', '#ea580c');
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.moveTo(mid - 120 * u, floor);
+    ctx.lineTo(mid + 120 * u, floor);
+    ctx.lineTo(mid + 176 * u, floor + deep);
+    ctx.lineTo(mid - 176 * u, floor + deep);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 5 * u;
+    ctx.beginPath();
+    ctx.moveTo(mid - 120 * u, floor);
+    ctx.lineTo(mid - 176 * u, floor + deep);
+    ctx.lineTo(mid + 176 * u, floor + deep);
+    ctx.lineTo(mid + 120 * u, floor);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(mid, floor + deep, 104 * u, 36 * u, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(-20, floor, this.W + 40, 6 * u);
+  }
+
+  /** The ball's shadow on the court: right under a waiting ball, smaller and fainter while it is up. */
+  private drawShadow(): void {
+    const ctx = this.ctx;
+    const u = this.u;
+    const x = this.ball ? this.ball.x : this.restX + this.aimVx * 0.05;
+    const up = this.ball ? Math.max(0, this.restY() - this.ball.y) / this.H : 0;
+    const k = Math.max(0.3, 1 - up * 1.4);
+    ctx.fillStyle = `rgba(0,0,0,${0.4 * k})`;
+    ctx.beginPath();
+    ctx.ellipse(x, this.restY() + (BALL_R + 6) * u, BALL_R * 1.15 * u * k, 9 * u * k, 0, 0, TAU);
+    ctx.fill();
+  }
+
+  /** A glass backboard on an arm that comes down from the roof. */
   private drawBackboard(hx: number, hy: number): void {
     const ctx = this.ctx;
     const u = this.u;
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(hx - 5 * u, hy - 170 * u, 10 * u, 40 * u);
-    fillRoundRect(
-      ctx,
-      hx - 120 * u,
-      hy - 150 * u,
-      240 * u,
-      150 * u,
-      8 * u,
-      this.skinColor('board', 'rgba(255,255,255,0.9)'),
-    );
+    const steel = '#64748b';
+    ctx.fillStyle = steel;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(hx + side * 34 * u, -20);
+      ctx.lineTo(hx + side * 42 * u, -20);
+      ctx.lineTo(hx + side * 62 * u, hy - 140 * u);
+      ctx.lineTo(hx + side * 52 * u, hy - 140 * u);
+      ctx.fill();
+    }
+    ctx.fillRect(hx - 60 * u, hy - 182 * u, 120 * u, 7 * u);
+    fillRoundRect(ctx, hx - 124 * u, hy - 150 * u, 252 * u, 160 * u, 10 * u, 'rgba(0,0,0,0.3)');
+    fillRoundRect(ctx, hx - 126 * u, hy - 156 * u, 252 * u, 160 * u, 10 * u, '#e2e8f0');
+    const board = this.skinColor('board', '#f8fafc');
+    fillRoundRect(ctx, hx - 119 * u, hy - 149 * u, 238 * u, 146 * u, 6 * u, board);
+    // A slanted shine across the glass.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(hx - 119 * u, hy - 149 * u, 238 * u, 146 * u);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (const [at, wide] of [
+      [-70, 34],
+      [-22, 12],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(hx + at * u, hy);
+      ctx.lineTo(hx + (at + wide) * u, hy);
+      ctx.lineTo(hx + (at + wide + 80) * u, hy - 150 * u);
+      ctx.lineTo(hx + (at + 80) * u, hy - 150 * u);
+      ctx.fill();
+    }
+    ctx.restore();
     ctx.strokeStyle = this.skinColor('rim', '#ea580c');
-    ctx.lineWidth = 5 * u;
-    ctx.strokeRect(hx - 45 * u, hy - 85 * u, 90 * u, 70 * u);
+    ctx.lineWidth = 6 * u;
+    ctx.strokeRect(hx - 45 * u, hy - 88 * u, 90 * u, 70 * u);
+    // The bracket that holds the rim.
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(hx - 20 * u, hy - 14 * u, 40 * u, 16 * u);
   }
 
   private drawRim(hx: number, hy: number): void {
